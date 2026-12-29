@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::create('policies', function (Blueprint $table) {
             $table->id();
-            $table->unsignedTinyInteger('refund_percent')->default(100);
+            $table->unsignedTinyInteger('refund_percent')->default(80);
             $table->unsignedInteger('max_reschedule_days')->default(30);
             $table->timestamps();
         });
