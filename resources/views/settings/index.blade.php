@@ -1,0 +1,185 @@
+@extends('management-layout')
+
+@section('title', 'Pengaturan')
+
+@section('content')
+    <div class="mb-6">
+        <h1 class="text-2xl font-bold">Pengaturan</h1>
+        <p class="mt-1 text-sm text-slate-500">Kelola akun pengguna dan informasi penginapan.</p>
+    </div>
+
+    <div class="grid gap-6 xl:grid-cols-2">
+        <section class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+            <h2 class="text-lg font-semibold">Profil akun</h2>
+            <p class="mt-1 text-sm text-slate-500">Email digunakan untuk masuk ke aplikasi.</p>
+
+            <form method="POST" action="{{ route('settings.account.update') }}" class="mt-5 space-y-4">
+                @csrf
+                @method('PUT')
+
+                <div>
+                    <label for="name" class="mb-1 block text-sm font-medium">Nama</label>
+                    <input id="name" name="name" type="text" value="{{ old('name', $user->name) }}" required maxlength="255" class="w-full rounded-lg border border-slate-300 px-3 py-2">
+                    @error('name') <p class="mt-1 text-sm text-red-700">{{ $message }}</p> @enderror
+                </div>
+
+                <div>
+                    <label for="email" class="mb-1 block text-sm font-medium">Email</label>
+                    <input id="email" name="email" type="email" value="{{ old('email', $user->email) }}" required maxlength="255" class="w-full rounded-lg border border-slate-300 px-3 py-2">
+                    @error('email') <p class="mt-1 text-sm text-red-700">{{ $message }}</p> @enderror
+                </div>
+
+                <button type="submit" class="rounded-lg bg-emerald-700 px-4 py-2 font-semibold text-white hover:bg-emerald-800">Simpan profil</button>
+            </form>
+        </section>
+
+        <section class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+            <h2 class="text-lg font-semibold">Informasi penginapan</h2>
+            <p class="mt-1 text-sm text-slate-500">Informasi ini disimpan di database untuk penggunaan aplikasi.</p>
+
+            <form method="POST" action="{{ route('settings.property.update') }}" class="mt-5 space-y-4">
+                @csrf
+                @method('PUT')
+
+                <div>
+                    <label for="property_name" class="mb-1 block text-sm font-medium">Nama penginapan</label>
+                    <input id="property_name" name="property_name" type="text" value="{{ old('property_name', $propertySettings->property_name) }}" required maxlength="255" class="w-full rounded-lg border border-slate-300 px-3 py-2">
+                    @error('property_name') <p class="mt-1 text-sm text-red-700">{{ $message }}</p> @enderror
+                </div>
+
+                <div>
+                    <label for="property_province" class="mb-1 block text-sm font-medium">Provinsi untuk peringatan BMKG</label>
+                    <input id="property_province" name="property_province" type="text" value="{{ old('property_province', $propertySettings->property_province) }}" required maxlength="100" class="w-full rounded-lg border border-slate-300 px-3 py-2">
+                    @error('property_province') <p class="mt-1 text-sm text-red-700">{{ $message }}</p> @enderror
+                    <p class="mt-1 text-xs text-slate-500">Pencocokan saat ini menggunakan peringatan tingkat provinsi. Koordinat belum dipakai.</p>
+                </div>
+
+                <div>
+                    <label for="address" class="mb-1 block text-sm font-medium">Alamat</label>
+                    <textarea id="address" name="address" rows="3" maxlength="5000" class="w-full rounded-lg border border-slate-300 px-3 py-2">{{ old('address', $propertySettings->address) }}</textarea>
+                    @error('address') <p class="mt-1 text-sm text-red-700">{{ $message }}</p> @enderror
+                </div>
+
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="contact_email" class="mb-1 block text-sm font-medium">Email kontak</label>
+                        <input id="contact_email" name="contact_email" type="email" value="{{ old('contact_email', $propertySettings->contact_email) }}" maxlength="255" class="w-full rounded-lg border border-slate-300 px-3 py-2">
+                        @error('contact_email') <p class="mt-1 text-sm text-red-700">{{ $message }}</p> @enderror
+                    </div>
+                    <div>
+                        <label for="contact_phone" class="mb-1 block text-sm font-medium">Telepon</label>
+                        <input id="contact_phone" name="contact_phone" type="tel" value="{{ old('contact_phone', $propertySettings->contact_phone) }}" maxlength="30" class="w-full rounded-lg border border-slate-300 px-3 py-2">
+                        @error('contact_phone') <p class="mt-1 text-sm text-red-700">{{ $message }}</p> @enderror
+                    </div>
+                </div>
+
+                <div>
+                    <label for="policy" class="mb-1 block text-sm font-medium">Kebijakan penginapan</label>
+                    <textarea id="policy" name="policy" rows="4" maxlength="5000" class="w-full rounded-lg border border-slate-300 px-3 py-2">{{ old('policy', $propertySettings->policy) }}</textarea>
+                    @error('policy') <p class="mt-1 text-sm text-red-700">{{ $message }}</p> @enderror
+                </div>
+
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="user_cancellation_refund_percent" class="mb-1 block text-sm font-medium">Refund pembatalan pribadi (%)</label>
+                        <input id="user_cancellation_refund_percent" name="user_cancellation_refund_percent" type="number" min="0" max="100" value="{{ old('user_cancellation_refund_percent', $propertySettings->user_cancellation_refund_percent) }}" required class="w-full rounded-lg border border-slate-300 px-3 py-2">
+                        @error('user_cancellation_refund_percent') <p class="mt-1 text-sm text-red-700">{{ $message }}</p> @enderror
+                    </div>
+                    <div>
+                        <label for="disaster_refund_percent" class="mb-1 block text-sm font-medium">Refund bencana alam (%)</label>
+                        <input id="disaster_refund_percent" name="disaster_refund_percent" type="number" min="0" max="100" value="{{ old('disaster_refund_percent', $propertySettings->disaster_refund_percent) }}" required class="w-full rounded-lg border border-slate-300 px-3 py-2">
+                        @error('disaster_refund_percent') <p class="mt-1 text-sm text-red-700">{{ $message }}</p> @enderror
+                    </div>
+                    <div>
+                        <label for="max_reschedule_shift_days" class="mb-1 block text-sm font-medium">Maksimal pergeseran check-in (hari)</label>
+                        <input id="max_reschedule_shift_days" name="max_reschedule_shift_days" type="number" min="1" max="365" value="{{ old('max_reschedule_shift_days', $propertySettings->max_reschedule_shift_days) }}" required class="w-full rounded-lg border border-slate-300 px-3 py-2">
+                        @error('max_reschedule_shift_days') <p class="mt-1 text-sm text-red-700">{{ $message }}</p> @enderror
+                    </div>
+                    <div>
+                        <label for="public_action_link_hours" class="mb-1 block text-sm font-medium">Masa berlaku link pengguna (jam)</label>
+                        <input id="public_action_link_hours" name="public_action_link_hours" type="number" min="1" max="720" value="{{ old('public_action_link_hours', $propertySettings->public_action_link_hours) }}" required class="w-full rounded-lg border border-slate-300 px-3 py-2">
+                        @error('public_action_link_hours') <p class="mt-1 text-sm text-red-700">{{ $message }}</p> @enderror
+                    </div>
+                </div>
+
+                <input type="hidden" name="property_access_reopened" value="0">
+                <label class="flex items-start gap-2 text-sm">
+                    <input name="property_access_reopened" type="checkbox" value="1" @checked((bool) old('property_access_reopened', $propertySettings->property_access_reopened)) class="mt-1 rounded border-slate-300 text-emerald-700 focus:ring-emerald-600">
+                    <span>
+                        Akses ke penginapan sudah terbuka kembali
+                        <span class="mt-1 block text-xs text-slate-500">Perpanjangan reschedule akibat bencana berakhir setelah peringatan BMKG tidak aktif dan admin menandai akses pulih.</span>
+                    </span>
+                </label>
+
+                <button type="submit" class="rounded-lg bg-emerald-700 px-4 py-2 font-semibold text-white hover:bg-emerald-800">Simpan informasi</button>
+            </form>
+        </section>
+
+        <section class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm xl:col-span-2">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                    <h2 class="text-lg font-semibold">Status peringatan BMKG</h2>
+                    <p class="mt-1 text-sm text-slate-500">
+                        Feed resmi BMKG ·
+                        <a href="https://www.bmkg.go.id/data/cap" target="_blank" rel="noopener noreferrer" class="text-emerald-700 hover:underline">sumber dan ketentuan data</a>
+                    </p>
+                </div>
+                <span class="rounded-full px-3 py-1 text-xs font-semibold {{ $bmkgStatus['status'] === 'available' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800' }}">
+                    {{ $bmkgStatus['status'] === 'available' ? 'Terhubung' : 'Tidak tersedia' }}
+                </span>
+            </div>
+
+            @if ($bmkgStatus['error'])
+                <p class="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{{ $bmkgStatus['error'] }}</p>
+            @elseif ($bmkgStatus['alerts'] === [])
+                <p class="mt-4 text-sm text-slate-600">Tidak ada peringatan cuaca aktif untuk {{ $propertySettings->property_province }} pada pemeriksaan terakhir.</p>
+            @else
+                <ul class="mt-4 space-y-3">
+                    @foreach ($bmkgStatus['alerts'] as $alert)
+                        <li class="rounded-lg border border-amber-200 bg-amber-50 p-4">
+                            <p class="font-semibold text-amber-900">{{ $alert['title'] }}</p>
+                            <p class="mt-1 text-sm text-amber-800">{{ $alert['description'] }}</p>
+                            <p class="mt-2 text-xs text-amber-700">Terbit: {{ $alert['published_at'] }}</p>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+
+            <p class="mt-4 text-xs leading-5 text-slate-500">
+                Ini adalah sinyal peringatan dini cuaca BMKG, bukan prediksi AI dan bukan data semua jenis bencana atau kondisi jalan.
+                Pemeriksaan berlangsung otomatis setiap 15 menit; perubahan status akses tetap memerlukan konfirmasi admin.
+            </p>
+        </section>
+
+        <section class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm xl:col-span-2">
+            <h2 class="text-lg font-semibold">Ubah password</h2>
+            <p class="mt-1 text-sm text-slate-500">Masukkan password saat ini. Password baru harus minimal 12 karakter.</p>
+
+            <form method="POST" action="{{ route('settings.password.update') }}" class="mt-5 grid gap-4 sm:grid-cols-3">
+                @csrf
+                @method('PUT')
+
+                <div>
+                    <label for="current_password" class="mb-1 block text-sm font-medium">Password saat ini</label>
+                    <input id="current_password" name="current_password" type="password" autocomplete="current-password" required class="w-full rounded-lg border border-slate-300 px-3 py-2">
+                    @error('current_password') <p class="mt-1 text-sm text-red-700">{{ $message }}</p> @enderror
+                </div>
+
+                <div>
+                    <label for="password" class="mb-1 block text-sm font-medium">Password baru</label>
+                    <input id="password" name="password" type="password" autocomplete="new-password" minlength="12" required class="w-full rounded-lg border border-slate-300 px-3 py-2">
+                    @error('password') <p class="mt-1 text-sm text-red-700">{{ $message }}</p> @enderror
+                </div>
+
+                <div>
+                    <label for="password_confirmation" class="mb-1 block text-sm font-medium">Konfirmasi password baru</label>
+                    <input id="password_confirmation" name="password_confirmation" type="password" autocomplete="new-password" minlength="12" required class="w-full rounded-lg border border-slate-300 px-3 py-2">
+                </div>
+
+                <div class="sm:col-span-3">
+                    <button type="submit" class="rounded-lg bg-emerald-700 px-4 py-2 font-semibold text-white hover:bg-emerald-800">Perbarui password</button>
+                </div>
+            </form>
+        </section>
+    </div>
+@endsection
