@@ -9,6 +9,7 @@ use App\Http\Controllers\BookingController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GuestController;
 use App\Http\Controllers\PublicBookingActionController;
+use App\Http\Controllers\PublicInvoiceController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RoomController;
 use App\Http\Controllers\SettingsController;
@@ -41,6 +42,10 @@ Route::middleware(['signed:relative', 'throttle:10,1'])->group(function () {
     Route::post('/booking-actions/{booking}', [PublicBookingActionController::class, 'store'])
         ->name('public.booking-actions.store');
 });
+
+Route::get('/invoice/{booking}', [PublicInvoiceController::class, 'show'])
+    ->middleware(['signed:relative', 'throttle:20,1'])
+    ->name('public.invoices.show');
 
 Route::middleware('auth')->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');

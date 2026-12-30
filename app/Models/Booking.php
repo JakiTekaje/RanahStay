@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\URL;
 
 class Booking extends Model
 {
@@ -33,5 +34,14 @@ class Booking extends Model
     public function changeRequests(): HasMany
     {
         return $this->hasMany(BookingChangeRequest::class);
+    }
+
+    public function publicInvoiceUrl(): string
+    {
+        return URL::to(URL::signedRoute(
+            'public.invoices.show',
+            ['booking' => $this->getKey()],
+            absolute: false,
+        ));
     }
 }

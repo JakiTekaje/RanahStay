@@ -75,11 +75,53 @@ class BookingController extends Controller
             $publicActionUrl = URL::to($publicActionPath);
         }
 
+        $invoiceUrl = $booking->publicInvoiceUrl();
+        $checkInLabel = Carbon::parse($booking->check_in)->locale('id')->translatedFormat('j F Y');
+        $checkOutLabel = Carbon::parse($booking->check_out)->locale('id')->translatedFormat('j F Y');
+        $bookingWhatsappMessage = sprintf(
+            "Halo %s, terima kasih telah memesan di %s.\n\nDetail pesanan Anda:\nKode booking: %s\nKamar: %s\nCheck-in: %s\nCheck-out: %s\nTotal: Rp%s\n\nLink invoice pesanan Anda:\n%s\n\nTerima kasih.",
+            $booking->guest->name,
+            $propertySettings->property_name,
+            $booking->code,
+            $booking->room->name,
+            $checkInLabel,
+            $checkOutLabel,
+            number_format((float) $booking->total, 0, ',', '.'),
+            $invoiceUrl,
+        );
+        $guestWhatsappUrl = $booking->guest->whatsappUrl($bookingWhatsappMessage);
+        $disasterWhatsappUrl = null;
+
+        $hasActiveWeatherAlert = ($propertySettings->active_bmkg_alerts ?? []) !== [];
+
+        if ($propertySettings->disaster_mode_active
+            && $hasActiveWeatherAlert
+            && $booking->status === 'confirmed'
+            && $publicActionUrl !== null) {
+            $suggestedCheckInLabel = Carbon::parse($booking->check_in)
+                ->addDay()
+                ->locale('id')
+                ->translatedFormat('j F Y');
+            $disasterMessage = sprintf(
+                "Halo %s, kami menginformasikan bahwa cuaca di %s sedang tidak mendukung dan terjadi bencana alam. Untuk kenyamanan Anda, kami sarankan menggeser check-in Anda dari %s ke %s.\n\nSilakan konfirmasi melalui link berikut:\n%s\n\nLink invoice pesanan Anda:\n%s\n\nTerima kasih.",
+                $booking->guest->name,
+                $propertySettings->property_province,
+                $checkInLabel,
+                $suggestedCheckInLabel,
+                $publicActionUrl,
+                $invoiceUrl,
+            );
+            $disasterWhatsappUrl = $booking->guest->whatsappUrl($disasterMessage);
+        }
+
         return view('bookings.show', compact(
             'booking',
             'publicActionUrl',
             'hasPendingChangeRequest',
             'canIssuePublicActionLink',
+            'invoiceUrl',
+            'guestWhatsappUrl',
+            'disasterWhatsappUrl',
         ));
     }
 

@@ -331,6 +331,9 @@
                 proposal_count: 'Jumlah usulan',
                 executed_count: 'Tindakan dijalankan',
                 contact_count: 'Kontak disiapkan',
+                keyword: 'Kata kunci',
+                status: 'Status',
+                total_amount: 'Total nilai booking',
             };
 
             const formatStatusLabel = (status) => {
@@ -339,7 +342,9 @@
                     unavailable: 'Tidak tersedia',
                     confirmed: 'Dikonfirmasi',
                     checked_in: 'Check-in',
+                    checked_out: 'Selesai',
                     cancelled: 'Dibatalkan',
+                    all: 'Semua',
                 };
                 return map[status] ?? String(status ?? '-');
             };
@@ -426,11 +431,16 @@
                     return renderKvTable(rows) + alertsHtml;
                 }
 
-                if (step.tool === 'find_affected_bookings') {
-                    const meta = renderKvTable([
-                        ['Rentang tanggal', `${details.start_date ?? '-'} s.d. ${details.end_date ?? '-'}`],
-                        ['Jumlah booking aktif', `${details.count ?? 0}`],
-                    ]);
+                if (step.tool === 'find_affected_bookings' || step.tool === 'search_bookings') {
+                    const metaRows = [];
+                    if (step.tool === 'search_bookings') {
+                        metaRows.push(['Kata kunci', details.keyword ?? '-']);
+                        metaRows.push(['Status', formatStatusLabel(details.status)]);
+                        metaRows.push(['Total nilai booking', formatRupiah(details.total_amount)]);
+                    }
+                    metaRows.push(['Rentang tanggal', `${details.start_date ?? '-'} s.d. ${details.end_date ?? '-'}`]);
+                    metaRows.push([step.tool === 'search_bookings' ? 'Jumlah booking' : 'Jumlah booking aktif', `${details.count ?? 0}`]);
+                    const meta = renderKvTable(metaRows);
                     if (Array.isArray(details.bookings) && details.bookings.length > 0) {
                         return meta + `
                             <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white">
@@ -633,6 +643,7 @@
                                                 <div class="mt-2 flex flex-wrap gap-2">
                                                     ${result.whatsapp_url ? `<a href="${escapeHtml(result.whatsapp_url)}" target="_blank" rel="noopener noreferrer" class="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800">Buka WhatsApp</a>` : ''}
                                                     ${result.booking_url ? `<a href="${escapeHtml(result.booking_url)}" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">Detail booking</a>` : ''}
+                                                    ${result.invoice_url ? `<a href="${escapeHtml(result.invoice_url)}" target="_blank" rel="noopener noreferrer" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">Invoice</a>` : ''}
                                                     ${result.action_url ? `<button type="button" data-copy="${escapeHtml(result.action_url)}" class="copy-btn rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-800 hover:bg-blue-100">Salin link tamu</button>` : ''}
                                                 </div>
                                             </div>

@@ -480,6 +480,205 @@ class AiAgentControllerTest extends TestCase
         $this->assertNull($proposals->firstWhere('action_type', 'recommend_reschedule'));
     }
 
+    public function test_conversational_command_outside_examples_is_repaired_into_valid_agent_response(): void
+    {
+        $user = User::factory()->create();
+        config([
+            'services.groq.api_key' => 'test-groq-key',
+            'services.groq.model' => 'llama-3.3-70b-versatile',
+            'services.groq.base_url' => 'https://api.groq.com/openai/v1',
+        ]);
+
+        $plainAnswer = 'Maaf, saya tidak dapat membuat puisi karena agen ini hanya membantu operasional penginapan.';
+
+        $this->fakeAgentDependencies('<rss version="2.0"><channel></channel></rss>', [
+            [
+                'choices' => [[
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => $plainAnswer,
+                    ],
+                ]],
+            ],
+            $this->groqFinalResponse([], $plainAnswer),
+        ]);
+
+        $response = $this->actingAs($user)
+            ->postJson(route('ai-agent.commands.store'), [
+                'command' => 'tolong buatkan puisi tentang pantai',
+            ])
+            ->assertCreated();
+
+        $this->assertSame($plainAnswer, $response->json('summary'));
+        $this->assertSame([], $response->json('proposals'));
+        $this->assertSame('pending_approval', $response->json('status'));
+        Http::assertSentCount(2);
+    }
+
+    public function test_plain_text_answer_still_returns_summary_when_json_repair_also_fails(): void
+    {
+        $user = User::factory()->create();
+        config([
+            'services.groq.api_key' => 'test-groq-key',
+            'services.groq.model' => 'llama-3.3-70b-versatile',
+            'services.groq.base_url' => 'https://api.groq.com/openai/v1',
+        ]);
+
+        $plainAnswer = 'Saya hanya dapat membantu pertanyaan operasional penginapan RanahStay.';
+
+        $this->fakeAgentDependencies('<rss version="2.0"><channel></channel></rss>', [
+            [
+                'choices' => [[
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => $plainAnswer,
+                    ],
+                ]],
+            ],
+            [
+                'choices' => [[
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => 'Tetap bukan JSON.',
+                    ],
+                ]],
+            ],
+        ]);
+
+        $response = $this->actingAs($user)
+            ->postJson(route('ai-agent.commands.store'), [
+                'command' => 'jelaskan cara membuat kue lapis',
+            ])
+            ->assertCreated();
+
+        $this->assertSame($plainAnswer, $response->json('summary'));
+        $this->assertSame([], $response->json('proposals'));
+    }
+
+    public function test_malformed_tool_call_arguments_are_sanitized_and_command_still_completes(): void
+    {
+        $user = User::factory()->create();
+        config([
+            'services.groq.api_key' => 'test-groq-key',
+            'services.groq.model' => 'llama-3.3-70b-versatile',
+            'services.groq.base_url' => 'https://api.groq.com/openai/v1',
+        ]);
+
+        $this->fakeAgentDependencies('<rss version="2.0"><channel></channel></rss>', [
+            $this->groqToolCallsResponse([[
+                'id' => 'call_search',
+                'type' => 'function',
+                'function' => [
+                    'name' => 'search_bookings',
+                    'arguments' => '{"keyword": "Raka", ',
+                ],
+            ]]),
+            $this->groqFinalResponse([], 'Ditemukan 0 booking yang cocok dengan pencarian.'),
+        ]);
+
+        $response = $this->actingAs($user)
+            ->postJson(route('ai-agent.commands.store'), [
+                'command' => 'cari booking atas nama Raka',
+            ])
+            ->assertCreated();
+
+        $this->assertSame('search_bookings', $response->json('steps.0.tool'));
+        $this->assertSame('completed', $response->json('steps.0.status'));
+        $this->assertSame('Ditemukan 0 booking yang cocok dengan pencarian.', $response->json('summary'));
+
+        Http::assertSent(function ($request): bool {
+            foreach (($request['messages'] ?? []) as $message) {
+                if (($message['role'] ?? null) !== 'assistant' || empty($message['tool_calls'])) {
+                    continue;
+                }
+
+                foreach ($message['tool_calls'] as $toolCall) {
+                    $arguments = $toolCall['function']['arguments'] ?? null;
+
+                    if (! is_string($arguments)) {
+                        return false;
+                    }
+
+                    json_decode($arguments, true);
+
+                    if (json_last_error() !== JSON_ERROR_NONE) {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
+        });
+    }
+
+    public function test_search_bookings_tool_answers_general_booking_questions(): void
+    {
+        $user = User::factory()->create();
+        config([
+            'services.groq.api_key' => 'test-groq-key',
+            'services.groq.model' => 'llama-3.3-70b-versatile',
+            'services.groq.base_url' => 'https://api.groq.com/openai/v1',
+        ]);
+
+        $room = Room::query()->create([
+            'name' => 'Kamar Standar',
+            'capacity' => 2,
+            'price' => 350000,
+            'is_active' => true,
+        ]);
+        $raka = Guest::query()->create(['name' => 'Raka Pratama', 'phone' => '081234567890']);
+        $siti = Guest::query()->create(['name' => 'Siti Rahma', 'phone' => '081234567891']);
+
+        Booking::query()->create([
+            'code' => 'RS-SEARCH-RAKA',
+            'token' => 'search-token-raka',
+            'guest_id' => $raka->id,
+            'room_id' => $room->id,
+            'check_in' => '2027-01-10',
+            'check_out' => '2027-01-12',
+            'total' => 700000,
+            'status' => 'confirmed',
+        ]);
+        Booking::query()->create([
+            'code' => 'RS-SEARCH-SITI',
+            'token' => 'search-token-siti',
+            'guest_id' => $siti->id,
+            'room_id' => $room->id,
+            'check_in' => '2027-02-10',
+            'check_out' => '2027-02-12',
+            'total' => 700000,
+            'status' => 'cancelled',
+        ]);
+
+        $this->fakeAgentDependencies('<rss version="2.0"><channel></channel></rss>', [
+            $this->groqToolCallsResponse([[
+                'id' => 'call_search_raka',
+                'type' => 'function',
+                'function' => [
+                    'name' => 'search_bookings',
+                    'arguments' => json_encode([
+                        'keyword' => 'Raka',
+                        'status' => 'confirmed',
+                    ]),
+                ],
+            ]]),
+            $this->groqFinalResponse([], 'Ditemukan 1 booking atas nama Raka Pratama dengan kode RS-SEARCH-RAKA.'),
+        ]);
+
+        $response = $this->actingAs($user)
+            ->postJson(route('ai-agent.commands.store'), [
+                'command' => 'tampilkan booking aktif atas nama Raka',
+            ])
+            ->assertCreated();
+
+        $this->assertSame('search_bookings', $response->json('steps.0.tool'));
+        $this->assertSame(1, $response->json('steps.0.details.count'));
+        $this->assertSame(['RS-SEARCH-RAKA'], $response->json('steps.0.details.codes'));
+        $this->assertSame(700000, $response->json('steps.0.details.total_amount'));
+        $this->assertSame('Ditemukan 1 booking atas nama Raka Pratama dengan kode RS-SEARCH-RAKA.', $response->json('summary'));
+        $this->assertSame([], $response->json('proposals'));
+    }
+
     /**
      * @param  array<int, array<string, mixed>>  $groqResponses
      */

@@ -86,33 +86,50 @@ class AiAgentPlanner
             $toolCalls = $assistantMessage['tool_calls'] ?? [];
 
             if (is_array($toolCalls) && $toolCalls !== []) {
-                $messages[] = [
-                    'role' => 'assistant',
-                    'content' => $assistantMessage['content'] ?? null,
-                    'tool_calls' => $toolCalls,
-                ];
+                $normalizedToolCalls = [];
+                $toolMessages = [];
 
                 foreach ($toolCalls as $toolCall) {
+                    if (! is_array($toolCall)) {
+                        continue;
+                    }
+
                     $toolCallId = (string) ($toolCall['id'] ?? Str::uuid()->toString());
                     $toolName = (string) ($toolCall['function']['name'] ?? '');
-                    $rawArgs = $toolCall['function']['arguments'] ?? '{}';
-                    $arguments = is_string($rawArgs)
-                        ? (json_decode($rawArgs, true) ?? [])
-                        : (is_array($rawArgs) ? $rawArgs : []);
+                    $arguments = $this->decodeToolArguments($toolCall['function']['arguments'] ?? '{}');
 
-                    if (! is_array($arguments)) {
-                        $arguments = [];
-                    }
+                    $normalizedToolCalls[] = [
+                        'id' => $toolCallId,
+                        'type' => (string) ($toolCall['type'] ?? 'function'),
+                        'function' => [
+                            'name' => $toolName,
+                            'arguments' => json_encode((object) $arguments, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                        ],
+                    ];
 
                     [$toolResult, $step] = $this->executeTool($toolName, $arguments, count($steps) + 1);
                     $steps[] = $step;
 
-                    $messages[] = [
+                    $toolMessages[] = [
                         'role' => 'tool',
                         'tool_call_id' => $toolCallId,
                         'name' => $toolName,
                         'content' => json_encode($toolResult, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
                     ];
+                }
+
+                if ($normalizedToolCalls === []) {
+                    break;
+                }
+
+                $messages[] = [
+                    'role' => 'assistant',
+                    'content' => $assistantMessage['content'] ?? null,
+                    'tool_calls' => $normalizedToolCalls,
+                ];
+
+                foreach ($toolMessages as $toolMessage) {
+                    $messages[] = $toolMessage;
                 }
 
                 continue;
@@ -149,7 +166,7 @@ class AiAgentPlanner
             $finalContent = (string) ($response->json('choices.0.message.content') ?? '');
         }
 
-        $parsed = $this->parsePlanJson($finalContent);
+        $parsed = $this->parsePlanWithRecovery($finalContent, $messages, $baseUrl, $apiKey, $model);
         $proposals = $this->validateAndEnrichProposals($parsed['proposals'], $steps);
         $summary = $parsed['summary'];
 
@@ -335,12 +352,14 @@ class AiAgentPlanner
 
                 $whatsappUrl = $booking->guest->whatsappUrl($message);
                 $bookingUrl = route('bookings.show', $booking);
+                $invoiceUrl = $booking->publicInvoiceUrl();
 
                 $contact = [
                     'proposal_id' => $proposalId,
                     'booking_id' => $booking->getKey(),
                     'booking_code' => $booking->code,
                     'booking_url' => $bookingUrl,
+                    'invoice_url' => $invoiceUrl,
                     'guest_name' => $booking->guest->name,
                     'guest_phone' => $booking->guest->phone,
                     'room_name' => $booking->room->name,
@@ -361,6 +380,7 @@ class AiAgentPlanner
                         ? 'Draf pesan WhatsApp dan tautan tindakan siap dikirim ke tamu.'
                         : 'Draf pesan siap disalin (nomor WhatsApp tamu belum valid untuk tautan wa.me).',
                     'booking_url' => $bookingUrl,
+                    'invoice_url' => $invoiceUrl,
                     'action_url' => $actionUrl,
                     'whatsapp_url' => $whatsappUrl,
                 ];
@@ -473,23 +493,30 @@ Kamu adalah Agen AI Operasional RanahStay (Bahasa Indonesia).
 Tanggal hari ini (Asia/Jakarta): {$today}.
 Tanggal besok: {$tomorrow}.
 
-Tugasmu adalah membantu operator penginapan menangani tamu yang berpotensi terdampak cuaca atau peringatan bencana.
-Langkah kerja WAJIB sebelum menyusun usulan:
-1. Panggil tool `check_weather_and_alerts` untuk mengecek peringatan BMKG, prakiraan cuaca, dan status mode bencana.
-2. Panggil tool `find_affected_bookings` untuk mencari booking pada rentang tanggal yang relevan dengan perintah operator.
-3. Panggil tool `check_room_availability` jika ada booking terdampak agar usulan reschedule/pindah kamar berbasis ketersediaan nyata.
-4. Panggil tool `get_property_policy` agar usulan sesuai kebijakan refund & reschedule saat ini.
+Tugasmu membantu operator penginapan memahami kondisi operasional, menjawab pertanyaan seputar booking/tamu/kamar/cuaca/kebijakan, dan menyusun usulan tindakan yang perlu disetujui operator.
 
-Aturan penting:
+Cara memahami perintah:
+- Pahami maksud perintah secara bebas; perintah TIDAK harus sama dengan contoh yang tersedia.
+- Panggil hanya tool yang relevan dengan perintah. Jangan memanggil semua tool jika tidak diperlukan.
+  * Cuaca, peringatan BMKG, atau status mode bencana -> check_weather_and_alerts
+  * Booking pada rentang tanggal tertentu -> find_affected_bookings
+  * Booking berdasarkan kode, nama/nomor tamu, status, atau semua booking -> search_bookings
+  * Ketersediaan kamar -> check_room_availability
+  * Kebijakan refund/reschedule -> get_property_policy
+- Jika perintah hanya meminta informasi (misalnya daftar booking, kamar kosong, status peringatan, ringkasan kondisi), jawab lengkap di "summary" dan biarkan "proposals" kosong bila tidak ada tindakan yang perlu disetujui.
+- Jika perintah meminta data atau tindakan yang tidak tersedia di tool/sistem (di luar operasional penginapan atau data tidak ditemukan), jelaskan dengan sopan di "summary" bahwa informasi/tindakan tersebut tidak tersedia, jangan mengarang jawaban, dan isi "proposals" dengan array kosong.
+- Jangan menolak perintah hanya karena tidak ada di contoh; selalu berikan jawaban yang relevan berdasarkan hasil tool atau jelaskan keterbatasannya dengan jelas.
+
+Aturan usulan:
 - Kamu TIDAK BOLEH menganggap peringatan BMKG tingkat provinsi otomatis mengaktifkan mode bencana. Jika `disaster_mode_active` masih `false` padahal ada peringatan BMKG aktif, usulkan aksi `confirm_disaster_mode` (dengan `booking_id: null`) agar operator memeriksa dan mengonfirmasi secara manual.
 - Jika hasil `check_weather_and_alerts` menunjukkan `heavy_rain_risk.detected` bernilai `true`, BMKG memperingatkan hujan lebat yang berpotensi bencana alam. Untuk setiap booking yang `check_in`-nya sama dengan salah satu `heavy_rain_risk.dates`, buat usulan `recommend_reschedule` berprioritas `high` dengan `suggested_check_in` = tanggal check-in tamu + 1 hari dan `suggested_check_out` = tanggal check-out asli + 1 hari.
 - `whatsapp_message` untuk pengingat hujan lebat wajib menginformasikan bahwa cuaca di provinsi akan hujan lebat pada tanggal check-in tamu (tulis tanggal dalam Bahasa Indonesia, contoh "30 Desember") dan menyarankan menggeser check-in ke tanggal berikutnya (contoh "31 Desember").
 - Jangan pernah menulis placeholder link atau URL karangan seperti `[link]`, `[tautan]`, atau `https://...` di `whatsapp_message`; sistem otomatis menambahkan tautan konfirmasi resmi di akhir pesan saat usulan disetujui.
 - Semua usulan hanya berupa draf untuk disetujui operator terlebih dahulu.
 - Hanya gunakan `booking_id` dan `suggested_room_id` yang benar-benar dikembalikan oleh tool. Jangan mengarang ID, nama tamu, kode booking, atau tanggal.
-- Setelah semua pengecekan selesai, balas HANYA dengan satu objek JSON valid tanpa teks tambahan:
+- Setelah pengecekan selesai, balas HANYA dengan satu objek JSON valid tanpa teks tambahan:
 {
-  "summary": "Ringkasan singkat situasi dan rekomendasi utama dalam Bahasa Indonesia.",
+  "summary": "Ringkasan singkat situasi atau jawaban atas perintah operator dalam Bahasa Indonesia.",
   "proposals": [
     {
       "booking_id": 123,
@@ -547,6 +574,38 @@ PROMPT;
             [
                 'type' => 'function',
                 'function' => [
+                    'name' => 'search_bookings',
+                    'description' => 'Mencari booking berdasarkan kata kunci (kode booking, nama tamu, atau nomor tamu), status, dan/atau rentang tanggal. Semua parameter opsional; berguna untuk pertanyaan umum tentang booking.',
+                    'parameters' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'keyword' => [
+                                'type' => 'string',
+                                'description' => 'Opsional: kode booking, nama tamu, atau nomor tamu.',
+                            ],
+                            'status' => [
+                                'type' => 'string',
+                                'description' => 'Opsional: confirmed, checked_in, cancelled, checked_out, atau all.',
+                            ],
+                            'start_date' => [
+                                'type' => 'string',
+                                'description' => 'Opsional: tanggal mulai rentang (YYYY-MM-DD).',
+                            ],
+                            'end_date' => [
+                                'type' => 'string',
+                                'description' => 'Opsional: tanggal akhir rentang inklusif (YYYY-MM-DD).',
+                            ],
+                            'limit' => [
+                                'type' => 'integer',
+                                'description' => 'Opsional: jumlah maksimal hasil (1-25, default 10).',
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+            [
+                'type' => 'function',
+                'function' => [
                     'name' => 'check_room_availability',
                     'description' => 'Mengecek kamar aktif yang tersedia pada rentang tanggal check-in sampai check-out.',
                     'parameters' => [
@@ -594,6 +653,7 @@ PROMPT;
         [$label, $result, $summary, $status, $details] = match ($toolName) {
             'check_weather_and_alerts' => $this->runWeatherTool(),
             'find_affected_bookings' => $this->runBookingsTool($arguments),
+            'search_bookings' => $this->runSearchBookingsTool($arguments),
             'check_room_availability' => $this->runRoomAvailabilityTool($arguments),
             'get_property_policy' => $this->runPolicyTool(),
             default => [
@@ -789,6 +849,127 @@ PROMPT;
      * @param  array<string, mixed>  $arguments
      * @return array{0: string, 1: array<string, mixed>, 2: string, 3: string, 4: array<string, mixed>}
      */
+    private function runSearchBookingsTool(array $arguments): array
+    {
+        $keyword = trim((string) ($arguments['keyword'] ?? ''));
+        $status = trim((string) ($arguments['status'] ?? 'all'));
+        $allowedStatuses = ['confirmed', 'checked_in', 'cancelled', 'checked_out'];
+        $limit = isset($arguments['limit']) && is_numeric($arguments['limit'])
+            ? max(1, min(25, (int) $arguments['limit']))
+            : 10;
+        $startDate = $this->optionalDate($arguments['start_date'] ?? null);
+        $endDate = $this->optionalDate($arguments['end_date'] ?? null);
+
+        $query = Booking::query()
+            ->with(['guest:id,name,phone', 'room:id,name,capacity,price'])
+            ->withExists(['changeRequests as has_pending_request' => fn ($query) => $query->where('status', 'pending')]);
+
+        if ($status !== '' && $status !== 'all' && in_array($status, $allowedStatuses, true)) {
+            $query->where('status', $status);
+        }
+
+        if ($keyword !== '') {
+            $query->where(function ($query) use ($keyword): void {
+                $query->where('code', 'like', '%'.$keyword.'%')
+                    ->orWhereHas('guest', fn ($guestQuery) => $guestQuery
+                        ->where('name', 'like', '%'.$keyword.'%')
+                        ->orWhere('phone', 'like', '%'.$keyword.'%'));
+            });
+        }
+
+        if ($startDate !== null) {
+            $query->whereDate('check_out', '>', $startDate);
+        }
+
+        if ($endDate !== null) {
+            $query->whereDate('check_in', '<', CarbonImmutable::parse($endDate)->addDay()->toDateString());
+        }
+
+        $bookings = $query
+            ->orderByDesc('check_in')
+            ->orderByDesc('id')
+            ->limit($limit)
+            ->get()
+            ->map(fn (Booking $booking): array => [
+                'booking_id' => $booking->getKey(),
+                'code' => $booking->code,
+                'guest_name' => $booking->guest->name,
+                'guest_phone' => $booking->guest->phone,
+                'room_id' => $booking->room_id,
+                'room_name' => $booking->room->name,
+                'check_in' => $booking->check_in,
+                'check_out' => $booking->check_out,
+                'total' => (float) $booking->total,
+                'status' => $booking->status,
+                'has_pending_request' => (bool) $booking->has_pending_request,
+            ])
+            ->values()
+            ->all();
+
+        $count = count($bookings);
+        $totalAmount = array_sum(array_map(fn (array $booking): float => $booking['total'], $bookings));
+        $filterParts = [];
+
+        if ($keyword !== '') {
+            $filterParts[] = 'kata kunci "'.$keyword.'"';
+        }
+
+        if ($status !== '' && $status !== 'all') {
+            $filterParts[] = 'status '.$status;
+        }
+
+        if ($startDate !== null || $endDate !== null) {
+            $filterParts[] = sprintf('rentang %s s.d. %s', $startDate ?? '-', $endDate ?? '-');
+        }
+
+        $filterLabel = $filterParts === [] ? '' : ' dengan '.implode(', ', $filterParts);
+        $summary = $count > 0
+            ? sprintf(
+                'Ditemukan %d booking%s senilai total Rp%s: %s.',
+                $count,
+                $filterLabel,
+                number_format($totalAmount, 0, ',', '.'),
+                implode(', ', array_map(fn (array $b): string => $b['code'].' ('.$b['guest_name'].')', array_slice($bookings, 0, 5))),
+            )
+            : sprintf('Tidak ditemukan booking yang cocok%s.', $filterLabel);
+
+        return [
+            'Mencari data booking',
+            [
+                'keyword' => $keyword !== '' ? $keyword : null,
+                'status' => $status !== '' ? $status : 'all',
+                'start_date' => $startDate,
+                'end_date' => $endDate,
+                'count' => $count,
+                'total_amount' => $totalAmount,
+                'bookings' => $bookings,
+            ],
+            $summary,
+            'completed',
+            [
+                'keyword' => $keyword !== '' ? $keyword : null,
+                'status' => $status !== '' ? $status : 'all',
+                'start_date' => $startDate,
+                'end_date' => $endDate,
+                'count' => $count,
+                'total_amount' => $totalAmount,
+                'codes' => array_map(fn (array $b): string => $b['code'], $bookings),
+                'bookings' => array_map(fn (array $b): array => [
+                    'code' => $b['code'],
+                    'guest_name' => $b['guest_name'],
+                    'room_name' => $b['room_name'],
+                    'check_in' => $b['check_in'],
+                    'check_out' => $b['check_out'],
+                    'status' => $b['status'],
+                ], $bookings),
+            ],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $arguments
+     * @return array{0: string, 1: array<string, mixed>, 2: string, 3: string, 4: array<string, mixed>}
+     */
     private function runRoomAvailabilityTool(array $arguments): array
     {
         $defaultCheckIn = now()->timezone('Asia/Jakarta')->addDays(2)->toDateString();
@@ -905,6 +1086,115 @@ PROMPT;
     }
 
     /**
+     * @param  array<int, array<string, mixed>>  $messages
+     * @return array{summary: string, proposals: array<int, array<string, mixed>>}
+     *
+     * @throws JsonException
+     */
+    private function parsePlanWithRecovery(
+        string $content,
+        array $messages,
+        string $baseUrl,
+        string $apiKey,
+        string $model,
+    ): array {
+        $trimmed = trim($content);
+
+        if ($trimmed !== '') {
+            try {
+                return $this->parsePlanJson($trimmed);
+            } catch (JsonException|UnexpectedValueException) {
+                // Model answered in plain text or malformed JSON; ask it to convert the answer below.
+            }
+        }
+
+        $repairMessages = $messages;
+
+        if ($trimmed !== '') {
+            $repairMessages[] = [
+                'role' => 'assistant',
+                'content' => $trimmed,
+            ];
+        }
+
+        $repairMessages[] = [
+            'role' => 'user',
+            'content' => 'Ubah jawaban Anda sebelumnya menjadi satu objek JSON valid dengan kunci "summary" (string) dan "proposals" (array, boleh kosong). Jangan menambah teks di luar JSON.',
+        ];
+
+        $repairPayload = [
+            'model' => $model,
+            'messages' => $repairMessages,
+            'response_format' => ['type' => 'json_object'],
+            'temperature' => 0.1,
+            'max_completion_tokens' => 2000,
+        ];
+
+        if (str_starts_with($model, 'openai/gpt-oss')) {
+            $repairPayload['reasoning_effort'] = 'low';
+        }
+
+        $response = $this->callGroq($baseUrl, $apiKey, $repairPayload);
+        $repaired = trim((string) ($response->json('choices.0.message.content') ?? ''));
+
+        if ($repaired !== '') {
+            try {
+                return $this->parsePlanJson($repaired);
+            } catch (JsonException|UnexpectedValueException) {
+                // Fall through to a plain-text summary so the operator still receives a response.
+            }
+        }
+
+        if ($trimmed !== '') {
+            return [
+                'summary' => Str::limit($trimmed, 1500, ''),
+                'proposals' => [],
+            ];
+        }
+
+        throw new UnexpectedValueException('Groq response did not include a usable summary.');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function decodeToolArguments(mixed $rawArgs): array
+    {
+        if (is_array($rawArgs)) {
+            return $rawArgs;
+        }
+
+        if (! is_string($rawArgs)) {
+            return [];
+        }
+
+        $trimmed = trim($rawArgs);
+
+        if ($trimmed === '') {
+            return [];
+        }
+
+        $decoded = json_decode($trimmed, true);
+
+        if (is_array($decoded)) {
+            return $decoded;
+        }
+
+        $start = strpos($trimmed, '{');
+        $end = strrpos($trimmed, '}');
+
+        if ($start !== false && $end !== false && $end > $start) {
+            $decoded = json_decode(substr($trimmed, $start, $end - $start + 1), true);
+
+            if (is_array($decoded)) {
+                return $decoded;
+            }
+        }
+
+        return [];
+    }
+
+    /**
      * @return array{summary: string, proposals: array<int, array<string, mixed>>}
      *
      * @throws JsonException
@@ -926,18 +1216,28 @@ PROMPT;
 
         $decoded = json_decode($trimmed, true, 512, JSON_THROW_ON_ERROR);
 
-        if (! is_array($decoded) || ! isset($decoded['summary']) || ! is_string($decoded['summary'])) {
+        if (! is_array($decoded)) {
+            throw new UnexpectedValueException('Groq proposal JSON must be an object.');
+        }
+
+        $summary = $decoded['summary'] ?? $decoded['message'] ?? $decoded['answer'] ?? null;
+
+        if (! is_string($summary) || trim($summary) === '') {
             throw new UnexpectedValueException('Groq proposal JSON must include a string summary.');
         }
 
         $proposals = $decoded['proposals'] ?? [];
+
+        if ($proposals === null) {
+            $proposals = [];
+        }
 
         if (! is_array($proposals)) {
             throw new UnexpectedValueException('Groq proposal JSON proposals must be an array.');
         }
 
         return [
-            'summary' => trim($decoded['summary']),
+            'summary' => trim($summary),
             'proposals' => array_values($proposals),
         ];
     }
@@ -1286,7 +1586,7 @@ PROMPT;
      */
     private function callGroq(string $baseUrl, string $apiKey, array $payload): Response
     {
-        $maxAttempts = app()->runningUnitTests() ? 1 : 2;
+        $maxAttempts = app()->runningUnitTests() ? 1 : 3;
 
         for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
             $response = Http::withToken($apiKey)
