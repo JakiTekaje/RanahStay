@@ -679,6 +679,105 @@ class AiAgentControllerTest extends TestCase
         $this->assertSame([], $response->json('proposals'));
     }
 
+    public function test_financial_report_tool_answers_monthly_profit_question_with_booking_revenue(): void
+    {
+        $user = User::factory()->create();
+        config([
+            'services.groq.api_key' => 'test-groq-key',
+            'services.groq.model' => 'llama-3.3-70b-versatile',
+            'services.groq.base_url' => 'https://api.groq.com/openai/v1',
+        ]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-30 09:00:00', 'Asia/Jakarta'));
+
+        $room = Room::query()->create([
+            'name' => 'Kamar Standar',
+            'capacity' => 2,
+            'price' => 350000,
+            'is_active' => true,
+        ]);
+        $guest = Guest::query()->create(['name' => 'Raka Pratama', 'phone' => '081234567890']);
+
+        Booking::query()->create([
+            'code' => 'RS-FIN-CONFIRMED',
+            'token' => 'fin-token-confirmed',
+            'guest_id' => $guest->id,
+            'room_id' => $room->id,
+            'check_in' => '2026-12-10',
+            'check_out' => '2026-12-12',
+            'total' => 700000,
+            'status' => 'confirmed',
+        ]);
+        Booking::query()->create([
+            'code' => 'RS-FIN-CHECKEDIN',
+            'token' => 'fin-token-checkedin',
+            'guest_id' => $guest->id,
+            'room_id' => $room->id,
+            'check_in' => '2026-12-15',
+            'check_out' => '2026-12-16',
+            'total' => 350000,
+            'status' => 'checked_in',
+        ]);
+        Booking::query()->create([
+            'code' => 'RS-FIN-CANCELLED',
+            'token' => 'fin-token-cancelled',
+            'guest_id' => $guest->id,
+            'room_id' => $room->id,
+            'check_in' => '2026-12-20',
+            'check_out' => '2026-12-21',
+            'total' => 900000,
+            'status' => 'cancelled',
+        ]);
+        Booking::query()->create([
+            'code' => 'RS-FIN-NEXT-MONTH',
+            'token' => 'fin-token-next-month',
+            'guest_id' => $guest->id,
+            'room_id' => $room->id,
+            'check_in' => '2027-01-10',
+            'check_out' => '2027-01-11',
+            'total' => 500000,
+            'status' => 'confirmed',
+        ]);
+
+        $this->fakeAgentDependencies('<rss version="2.0"><channel></channel></rss>', [
+            $this->groqToolCallsResponse([[
+                'id' => 'call_finance',
+                'type' => 'function',
+                'function' => [
+                    'name' => 'get_financial_report',
+                    'arguments' => '{}',
+                ],
+            ]]),
+            $this->groqFinalResponse(
+                [],
+                'Pendapatan kotor Desember 2026 adalah Rp1.050.000 dari 2 booking non-cancelled; laba bersih belum dapat dihitung karena data biaya operasional tidak tersedia.',
+            ),
+        ]);
+
+        $response = $this->actingAs($user)
+            ->postJson(route('ai-agent.commands.store'), [
+                'command' => 'berapa keuntungan bulan ini?',
+            ])
+            ->assertCreated();
+
+        $this->assertSame('get_financial_report', $response->json('steps.0.tool'));
+        $this->assertSame('completed', $response->json('steps.0.status'));
+        $this->assertSame('Desember 2026', $response->json('steps.0.details.period.label'));
+        $this->assertSame('2026-12-01', $response->json('steps.0.details.period.start_date'));
+        $this->assertSame('2026-12-31', $response->json('steps.0.details.period.end_date'));
+        $this->assertSame(3, $response->json('steps.0.details.summary.total_bookings'));
+        $this->assertSame(1, $response->json('steps.0.details.summary.confirmed_bookings'));
+        $this->assertSame(1, $response->json('steps.0.details.summary.checked_in_bookings'));
+        $this->assertSame(1, $response->json('steps.0.details.summary.cancelled_bookings'));
+        $this->assertEquals(1050000, $response->json('steps.0.details.summary.gross_revenue'));
+        $this->assertEquals(1050000, $response->json('steps.0.details.summary.active_booking_value'));
+        $this->assertEquals(900000, $response->json('steps.0.details.summary.cancelled_value'));
+        $this->assertEquals(525000, $response->json('steps.0.details.summary.average_booking_value'));
+        $this->assertSame('Kamar Standar', $response->json('steps.0.details.by_room.0.room_name'));
+        $this->assertSame(2, $response->json('steps.0.details.by_room.0.bookings'));
+        $this->assertStringContainsString('laba bersih belum dapat dihitung', $response->json('steps.0.details.note'));
+        $this->assertSame([], $response->json('proposals'));
+    }
+
     /**
      * @param  array<int, array<string, mixed>>  $groqResponses
      */

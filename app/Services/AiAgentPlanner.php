@@ -501,10 +501,12 @@ Cara memahami perintah:
   * Cuaca, peringatan BMKG, atau status mode bencana -> check_weather_and_alerts
   * Booking pada rentang tanggal tertentu -> find_affected_bookings
   * Booking berdasarkan kode, nama/nomor tamu, status, atau semua booking -> search_bookings
+  * Laporan keuangan, pendapatan, keuntungan, atau ringkasan booking bulanan -> get_financial_report
   * Ketersediaan kamar -> check_room_availability
   * Kebijakan refund/reschedule -> get_property_policy
 - Jika perintah hanya meminta informasi (misalnya daftar booking, kamar kosong, status peringatan, ringkasan kondisi), jawab lengkap di "summary" dan biarkan "proposals" kosong bila tidak ada tindakan yang perlu disetujui.
 - Jika perintah meminta data atau tindakan yang tidak tersedia di tool/sistem (di luar operasional penginapan atau data tidak ditemukan), jelaskan dengan sopan di "summary" bahwa informasi/tindakan tersebut tidak tersedia, jangan mengarang jawaban, dan isi "proposals" dengan array kosong.
+- Untuk pertanyaan tentang pendapatan atau keuntungan, WAJIB panggil `get_financial_report` lalu sampaikan angka `gross_revenue` sebagai pendapatan kotor dari booking pada periode tersebut. Jelaskan bahwa laba bersih belum dapat dihitung karena sistem belum menyimpan data biaya operasional; jangan menjawab bahwa laporan keuangan sama sekali tidak tersedia.
 - Jangan menolak perintah hanya karena tidak ada di contoh; selalu berikan jawaban yang relevan berdasarkan hasil tool atau jelaskan keterbatasannya dengan jelas.
 
 Aturan usulan:
@@ -606,6 +608,34 @@ PROMPT;
             [
                 'type' => 'function',
                 'function' => [
+                    'name' => 'get_financial_report',
+                    'description' => 'Membaca laporan keuangan dari data booking untuk periode tertentu: jumlah booking per status, pendapatan kotor dari booking confirmed/checked_in/checked_out, nilai booking dibatalkan, rata-rata per booking, dan rincian per kamar. Default periode bulan berjalan (Asia/Jakarta). Tidak tersedia data biaya operasional sehingga laba bersih tidak dapat dihitung.',
+                    'parameters' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'month' => [
+                                'type' => 'integer',
+                                'description' => 'Opsional: bulan 1-12.',
+                            ],
+                            'year' => [
+                                'type' => 'integer',
+                                'description' => 'Opsional: tahun 4 digit.',
+                            ],
+                            'start_date' => [
+                                'type' => 'string',
+                                'description' => 'Opsional: tanggal mulai periode (YYYY-MM-DD).',
+                            ],
+                            'end_date' => [
+                                'type' => 'string',
+                                'description' => 'Opsional: tanggal akhir periode inklusif (YYYY-MM-DD).',
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+            [
+                'type' => 'function',
+                'function' => [
                     'name' => 'check_room_availability',
                     'description' => 'Mengecek kamar aktif yang tersedia pada rentang tanggal check-in sampai check-out.',
                     'parameters' => [
@@ -654,6 +684,7 @@ PROMPT;
             'check_weather_and_alerts' => $this->runWeatherTool(),
             'find_affected_bookings' => $this->runBookingsTool($arguments),
             'search_bookings' => $this->runSearchBookingsTool($arguments),
+            'get_financial_report' => $this->runFinancialReportTool($arguments),
             'check_room_availability' => $this->runRoomAvailabilityTool($arguments),
             'get_property_policy' => $this->runPolicyTool(),
             default => [
@@ -963,6 +994,163 @@ PROMPT;
                     'status' => $b['status'],
                 ], $bookings),
             ],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $arguments
+     * @return array{0: string, 1: array<string, mixed>, 2: string, 3: string, 4: array<string, mixed>}
+     */
+    private function runFinancialReportTool(array $arguments): array
+    {
+        $today = now()->timezone('Asia/Jakarta');
+        $startInput = $this->optionalDate($arguments['start_date'] ?? null);
+        $endInput = $this->optionalDate($arguments['end_date'] ?? null);
+
+        if ($startInput !== null || $endInput !== null) {
+            $start = CarbonImmutable::parse($startInput ?? $today->startOfMonth()->toDateString(), 'Asia/Jakarta');
+            $end = $endInput !== null
+                ? CarbonImmutable::parse($endInput, 'Asia/Jakarta')
+                : $start->endOfMonth();
+        } else {
+            $month = isset($arguments['month']) && is_numeric($arguments['month'])
+                ? max(1, min(12, (int) $arguments['month']))
+                : (int) $today->month;
+            $year = isset($arguments['year']) && is_numeric($arguments['year'])
+                ? max(2000, min(2100, (int) $arguments['year']))
+                : (int) $today->year;
+            $start = CarbonImmutable::create($year, $month, 1, 0, 0, 0, 'Asia/Jakarta')->startOfMonth();
+            $end = $start->endOfMonth();
+        }
+
+        if ($end->lessThan($start)) {
+            $end = $start->endOfMonth();
+        }
+
+        $startDate = $start->toDateString();
+        $endDate = $end->toDateString();
+        $periodLabel = $start->locale('id')->translatedFormat('F Y');
+
+        if ($start->format('Y-m') !== $end->format('Y-m')) {
+            $periodLabel = $start->locale('id')->translatedFormat('j F Y')
+                .' – '.$end->locale('id')->translatedFormat('j F Y');
+        }
+
+        $periodQuery = fn () => Booking::query()
+            ->whereDate('check_in', '>=', $startDate)
+            ->whereDate('check_in', '<=', $endDate);
+
+        $bookingSummary = $periodQuery()
+            ->toBase()
+            ->selectRaw('COUNT(*) as total_bookings')
+            ->selectRaw('COUNT(CASE WHEN status = ? THEN 1 END) as confirmed_bookings', ['confirmed'])
+            ->selectRaw('COUNT(CASE WHEN status = ? THEN 1 END) as checked_in_bookings', ['checked_in'])
+            ->selectRaw('COUNT(CASE WHEN status = ? THEN 1 END) as checked_out_bookings', ['checked_out'])
+            ->selectRaw('COUNT(CASE WHEN status = ? THEN 1 END) as cancelled_bookings', ['cancelled'])
+            ->selectRaw('COUNT(CASE WHEN status <> ? THEN 1 END) as non_cancelled_bookings', ['cancelled'])
+            ->selectRaw(
+                'COALESCE(SUM(CASE WHEN status IN (?, ?, ?) THEN total ELSE 0 END), 0) as gross_revenue',
+                ['confirmed', 'checked_in', 'checked_out'],
+            )
+            ->selectRaw('COALESCE(SUM(CASE WHEN status = ? THEN total ELSE 0 END), 0) as cancelled_value', ['cancelled'])
+            ->selectRaw(
+                'COALESCE(SUM(CASE WHEN status IN (?, ?) THEN total ELSE 0 END), 0) as active_booking_value',
+                ['confirmed', 'checked_in'],
+            )
+            ->first();
+
+        $totalBookings = (int) ($bookingSummary->total_bookings ?? 0);
+        $nonCancelledBookings = (int) ($bookingSummary->non_cancelled_bookings ?? 0);
+        $grossRevenue = (float) ($bookingSummary->gross_revenue ?? 0);
+        $activeBookingValue = (float) ($bookingSummary->active_booking_value ?? 0);
+        $cancelledValue = (float) ($bookingSummary->cancelled_value ?? 0);
+        $averageBookingValue = $nonCancelledBookings > 0
+            ? round($grossRevenue / $nonCancelledBookings, 2)
+            : 0.0;
+
+        $byRoom = $periodQuery()
+            ->with('room:id,name')
+            ->whereIn('status', ['confirmed', 'checked_in', 'checked_out'])
+            ->get(['id', 'room_id', 'total'])
+            ->groupBy('room_id')
+            ->map(fn ($group): array => [
+                'room_name' => $group->first()->room?->name ?? 'Kamar tidak ditemukan',
+                'bookings' => $group->count(),
+                'revenue' => (float) $group->sum('total'),
+            ])
+            ->sortByDesc('revenue')
+            ->values()
+            ->all();
+
+        $bookings = $periodQuery()
+            ->with(['guest:id,name', 'room:id,name'])
+            ->orderByDesc('check_in')
+            ->orderByDesc('id')
+            ->limit(15)
+            ->get()
+            ->map(fn (Booking $booking): array => [
+                'booking_id' => $booking->getKey(),
+                'code' => $booking->code,
+                'guest_name' => $booking->guest->name,
+                'room_name' => $booking->room->name,
+                'check_in' => $booking->check_in,
+                'check_out' => $booking->check_out,
+                'total' => (float) $booking->total,
+                'status' => $booking->status,
+            ])
+            ->values()
+            ->all();
+
+        $formatRupiah = fn (float $amount): string => 'Rp'.number_format($amount, 0, ',', '.');
+        $summaryText = $totalBookings > 0
+            ? sprintf(
+                'Laporan keuangan %s: %d booking (confirmed %d, checked_in %d, checked_out %d, cancelled %d). Pendapatan kotor Rp%s, nilai booking aktif Rp%s, nilai dibatalkan Rp%s. Rata-rata per booking Rp%s. Catatan: data biaya operasional tidak tersedia sehingga laba bersih belum dapat dihitung.',
+                $periodLabel,
+                $totalBookings,
+                (int) $bookingSummary->confirmed_bookings,
+                (int) $bookingSummary->checked_in_bookings,
+                (int) $bookingSummary->checked_out_bookings,
+                (int) $bookingSummary->cancelled_bookings,
+                $formatRupiah($grossRevenue),
+                $formatRupiah($activeBookingValue),
+                $formatRupiah($cancelledValue),
+                $formatRupiah($averageBookingValue),
+            )
+            : sprintf(
+                'Laporan keuangan %s: belum ada booking dengan tanggal check-in pada periode ini. Pendapatan kotor Rp0. Catatan: data biaya operasional tidak tersedia sehingga laba bersih belum dapat dihitung.',
+                $periodLabel,
+            );
+
+        $note = 'Pendapatan kotor dihitung dari total booking berstatus confirmed, checked_in, dan checked_out dengan tanggal check-in di dalam periode. Data biaya operasional tidak tersedia sehingga laba bersih belum dapat dihitung.';
+        $result = [
+            'period' => [
+                'label' => $periodLabel,
+                'start_date' => $startDate,
+                'end_date' => $endDate,
+            ],
+            'summary' => [
+                'total_bookings' => $totalBookings,
+                'confirmed_bookings' => (int) $bookingSummary->confirmed_bookings,
+                'checked_in_bookings' => (int) $bookingSummary->checked_in_bookings,
+                'checked_out_bookings' => (int) $bookingSummary->checked_out_bookings,
+                'cancelled_bookings' => (int) $bookingSummary->cancelled_bookings,
+                'non_cancelled_bookings' => $nonCancelledBookings,
+                'gross_revenue' => $grossRevenue,
+                'active_booking_value' => $activeBookingValue,
+                'cancelled_value' => $cancelledValue,
+                'average_booking_value' => $averageBookingValue,
+            ],
+            'by_room' => $byRoom,
+            'bookings' => $bookings,
+            'note' => $note,
+        ];
+
+        return [
+            'Membaca laporan keuangan',
+            $result,
+            $summaryText,
+            'completed',
+            $result,
         ];
     }
 
