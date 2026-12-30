@@ -13,7 +13,7 @@ class BmkgWeatherAlertMonitorTest extends TestCase
 {
     use LazilyRefreshDatabase;
 
-    public function test_active_alert_for_configured_province_activates_disaster_mode(): void
+    public function test_active_alert_for_configured_province_requires_operator_confirmation_before_disaster_mode(): void
     {
         $this->fakeFeed(
             '<rss version="2.0"><channel>'
@@ -28,12 +28,13 @@ class BmkgWeatherAlertMonitorTest extends TestCase
         $status = app(BmkgWeatherAlertMonitor::class)->refresh();
 
         $this->assertSame('available', $status['status']);
-        $this->assertSame(1, count($status['alerts']));
-        $this->assertTrue($status['extended_reschedule_active']);
+        $this->assertCount(1, $status['alerts']);
+        $this->assertFalse($status['disaster_mode_active']);
+        $this->assertFalse($status['extended_reschedule_active']);
+        $this->assertTrue($status['requires_operator_confirmation']);
         $this->assertDatabaseHas('property_settings', [
             'identifier' => 'property',
-            'disaster_mode_active' => 1,
-            'property_access_reopened' => 0,
+            'disaster_mode_active' => 0,
         ]);
     }
 

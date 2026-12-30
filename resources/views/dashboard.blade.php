@@ -14,6 +14,7 @@
     <script id="navigation-routes" type="application/json">{!! Illuminate\Support\Js::encode([
         'dashboard' => route('dashboard', [], false),
         'bookings' => route('bookings.index', [], false),
+        'aiAgent' => route('ai-risk.index', [], false),
         'home' => route('home', [], false),
         'riskMap' => route('risk-map', [], false),
         'rooms' => route('rooms.index', [], false),

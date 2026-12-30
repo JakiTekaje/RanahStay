@@ -3,6 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title') · RanahStay</title>
     @vite(['resources/css/app.css', 'resources/js/ui-effects.js'])
 </head>
@@ -11,7 +12,8 @@
         $navigationItems = [
             ['name' => 'Dashboard', 'icon' => '⌂', 'route' => 'dashboard', 'active' => 'dashboard'],
             ['name' => 'Booking', 'icon' => '▤', 'route' => 'bookings.index', 'active' => 'bookings.*'],
-            ['name' => 'AI Risk Intelligence', 'icon' => '✦', 'route' => 'home', 'active' => 'home'],
+            ['name' => 'Agen AI', 'icon' => '✦', 'route' => 'ai-risk.index', 'active' => 'ai-risk.*'],
+            ['name' => 'AI Risk Intelligence', 'icon' => '◈', 'route' => 'home', 'active' => 'home'],
             ['name' => 'Peta Risiko', 'icon' => '⌖', 'route' => 'risk-map', 'active' => 'risk-map'],
             ['name' => 'Kamar & Ketersediaan', 'icon' => '◉', 'route' => 'rooms.index', 'active' => 'rooms.*'],
             ['name' => 'Tamu', 'icon' => '♙', 'route' => 'guests.index', 'active' => 'guests.*'],

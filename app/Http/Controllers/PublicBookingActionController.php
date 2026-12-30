@@ -234,7 +234,7 @@ class PublicBookingActionController extends Controller
 
     private function canRequestDisasterCancellation(bool $extendedRescheduleActive): bool
     {
-        return $extendedRescheduleActive || app()->isLocal();
+        return $extendedRescheduleActive;
     }
 
     private function consumePublicActionLink(Booking $booking): void

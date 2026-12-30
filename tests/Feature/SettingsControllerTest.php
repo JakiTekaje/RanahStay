@@ -132,6 +132,47 @@ class SettingsControllerTest extends TestCase
         $this->assertTrue(Hash::check('current-password-for-test', $user->fresh()->password));
     }
 
+    public function test_operator_can_confirm_and_deactivate_disaster_mode(): void
+    {
+        $user = User::factory()->create();
+        $this->fakeBmkgFeedWithAlert();
+
+        $this->actingAs($user)
+            ->post(route('settings.disaster-mode.confirm'))
+            ->assertSessionHas('success', 'Mode bencana dikonfirmasi dan diaktifkan oleh operator.');
+
+        $setting = PropertySetting::query()->where('identifier', 'property')->firstOrFail();
+        $this->assertTrue($setting->disaster_mode_active);
+        $this->assertFalse($setting->property_access_reopened);
+        $this->assertNotNull($setting->disaster_mode_confirmed_at);
+        $this->assertSame($user->id, $setting->disaster_mode_confirmed_by);
+
+        $this->actingAs($user)
+            ->post(route('settings.disaster-mode.deactivate'))
+            ->assertSessionHas('success', 'Mode bencana dinonaktifkan oleh operator. Kebijakan normal kembali berlaku.');
+
+        $setting->refresh();
+        $this->assertFalse($setting->disaster_mode_active);
+        $this->assertTrue($setting->property_access_reopened);
+        $this->assertNull($setting->disaster_mode_confirmed_at);
+        $this->assertNull($setting->disaster_mode_confirmed_by);
+    }
+
+    public function test_operator_cannot_confirm_disaster_mode_without_active_bmkg_alert(): void
+    {
+        $user = User::factory()->create();
+        $this->fakeBmkgFeed();
+
+        $this->actingAs($user)
+            ->post(route('settings.disaster-mode.confirm'))
+            ->assertSessionHasErrors('disaster_mode');
+
+        $this->assertDatabaseHas('property_settings', [
+            'identifier' => 'property',
+            'disaster_mode_active' => 0,
+        ]);
+    }
+
     private function fakeBmkgFeed(): void
     {
         Cache::forget('bmkg.weather-alerts.sumatera-barat');
@@ -139,6 +180,21 @@ class SettingsControllerTest extends TestCase
         Http::fake([
             'www.bmkg.go.id/alerts/nowcast/id/rss.xml' => Http::response(
                 '<rss version="2.0"><channel><title>BMKG</title></channel></rss>',
+                200,
+                ['Content-Type' => 'application/rss+xml'],
+            ),
+        ]);
+    }
+
+    private function fakeBmkgFeedWithAlert(): void
+    {
+        Cache::forget('bmkg.weather-alerts.sumatera-barat');
+        Http::preventStrayRequests();
+        Http::fake([
+            'www.bmkg.go.id/alerts/nowcast/id/rss.xml' => Http::response(
+                '<rss version="2.0"><channel><item><title>Hujan Lebat di Sumatera Barat</title>'
+                .'<description>Waspada hujan lebat.</description>'
+                .'<pubDate>Tue, 29 Dec 2026 10:00:00 +0000</pubDate></item></channel></rss>',
                 200,
                 ['Content-Type' => 'application/rss+xml'],
             ),

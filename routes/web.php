@@ -1,6 +1,7 @@
 
 <?php
 
+use App\Http\Controllers\AiAgentController;
 use App\Http\Controllers\AiRiskController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\BookingChangeRequestController;
@@ -44,10 +45,15 @@ Route::middleware(['signed:relative', 'throttle:10,1'])->group(function () {
 Route::middleware('auth')->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/ai-risk', [AiRiskController::class, 'index'])->name('ai-risk.index');
+    Route::post('/ai-agent/commands', [AiAgentController::class, 'store'])->name('ai-agent.commands.store');
+    Route::post('/ai-agent/runs/{run}/approve', [AiAgentController::class, 'approve'])->name('ai-agent.runs.approve');
+    Route::post('/ai-agent/runs/{run}/reject', [AiAgentController::class, 'reject'])->name('ai-agent.runs.reject');
     Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
     Route::get('/settings', [SettingsController::class, 'index'])->name('settings.index');
     Route::put('/settings/account', [SettingsController::class, 'updateAccount'])->name('settings.account.update');
     Route::put('/settings/property', [SettingsController::class, 'updateProperty'])->name('settings.property.update');
+    Route::post('/settings/disaster-mode/confirm', [SettingsController::class, 'confirmDisasterMode'])->name('settings.disaster-mode.confirm');
+    Route::post('/settings/disaster-mode/deactivate', [SettingsController::class, 'deactivateDisasterMode'])->name('settings.disaster-mode.deactivate');
     Route::put('/settings/password', [SettingsController::class, 'updatePassword'])->name('settings.password.update');
 
     Route::post('/bookings/{booking}/public-action-link', [BookingController::class, 'issuePublicActionLink'])

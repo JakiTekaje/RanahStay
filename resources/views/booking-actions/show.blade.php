@@ -30,8 +30,13 @@
 
         @if ($bmkgStatus['extended_reschedule_active'])
             <section class="rounded-xl border border-amber-300 bg-amber-50 p-5">
-                <h2 class="font-semibold text-amber-900">Perpanjangan kebijakan bencana sedang aktif</h2>
-                <p class="mt-1 text-sm text-amber-800">Pergeseran tanggal di atas batas normal dapat diajukan dan menunggu persetujuan admin.</p>
+                <h2 class="font-semibold text-amber-900">Mode bencana dikonfirmasi operator sedang aktif</h2>
+                <p class="mt-1 text-sm text-amber-800">Pergeseran tanggal di atas batas normal dan pembatalan bencana dapat diajukan, menunggu persetujuan admin.</p>
+            </section>
+        @elseif ($bmkgStatus['alerts'] !== [])
+            <section class="rounded-xl border border-sky-200 bg-sky-50 p-5">
+                <h2 class="font-semibold text-sky-900">Peringatan cuaca BMKG sedang dipantau</h2>
+                <p class="mt-1 text-sm text-sky-800">Ada peringatan cuaca tingkat provinsi. Kebijakan normal tetap berlaku sampai operator mengonfirmasi bahwa lokasi penginapan terdampak.</p>
             </section>
         @endif
 
@@ -60,11 +65,7 @@
                                 <span class="mt-1 block text-sm text-slate-500">
                                     Pribadi: refund {{ $propertySettings->user_cancellation_refund_percent }}%.
                                     Bencana alam: refund {{ $propertySettings->disaster_refund_percent }}%.
-                                    @if ($canRequestDisasterCancellation && ! $bmkgStatus['extended_reschedule_active'])
-                                        Dapat dipilih untuk demo lokal.
-                                    @else
-                                        Hanya dapat diajukan saat sinyal bencana BMKG aktif.
-                                    @endif
+                                    Hanya dapat diajukan setelah mode bencana dikonfirmasi operator.
                                 </span>
                             </span>
                         </label>
@@ -80,22 +81,20 @@
                     </fieldset>
                     @error('action_type') <p class="text-sm text-red-700">{{ $message }}</p> @enderror
 
-                    <div>
+                    <fieldset id="cancellation-reason-field" @if (old('action_type') !== 'cancel') hidden disabled @endif>
                         <label for="cancellation_reason" class="mb-1 block text-sm font-medium">Alasan pembatalan</label>
                         <select id="cancellation_reason" name="cancellation_reason" class="w-full rounded-lg border border-slate-300 px-3 py-2">
                             <option value="">Pilih jika membatalkan</option>
                             <option value="personal" @selected(old('cancellation_reason') === 'personal')>Keinginan pribadi</option>
                             <option value="disaster" @selected(old('cancellation_reason') === 'disaster') @disabled(! $canRequestDisasterCancellation)>
                                 Bencana alam
-                                @if ($canRequestDisasterCancellation && ! $bmkgStatus['extended_reschedule_active'])
-                                    (mode demo)
-                                @elseif (! $canRequestDisasterCancellation)
-                                    (tidak ada sinyal bencana aktif)
+                                @if (! $canRequestDisasterCancellation)
+                                    (menunggu konfirmasi mode bencana oleh operator)
                                 @endif
                             </option>
                         </select>
                         @error('cancellation_reason') <p class="mt-1 text-sm text-red-700">{{ $message }}</p> @enderror
-                    </div>
+                    </fieldset>
 
                     <fieldset id="reschedule-dates" @if (old('action_type') !== 'reschedule') hidden disabled @endif class="grid gap-4 sm:grid-cols-2">
                         <div>
@@ -135,25 +134,35 @@
     </main>
     <script>
         const actionTypeInputs = document.querySelectorAll('input[name="action_type"]');
+        const cancellationReasonField = document.getElementById('cancellation-reason-field');
+        const cancellationReasonSelect = document.getElementById('cancellation_reason');
         const rescheduleDates = document.getElementById('reschedule-dates');
 
-        function updateRescheduleDates() {
-            if (!rescheduleDates) {
-                return;
+        function updateActionFields() {
+            const selectedAction = document.querySelector('input[name="action_type"]:checked');
+            const isCancel = selectedAction !== null && selectedAction.value === 'cancel';
+            const isReschedule = selectedAction !== null && selectedAction.value === 'reschedule';
+
+            if (cancellationReasonField) {
+                cancellationReasonField.hidden = !isCancel;
+                cancellationReasonField.disabled = !isCancel;
             }
 
-            const selectedAction = document.querySelector('input[name="action_type"]:checked');
-            const showDates = selectedAction !== null && selectedAction.value === 'reschedule';
+            if (!isCancel && cancellationReasonSelect) {
+                cancellationReasonSelect.value = '';
+            }
 
-            rescheduleDates.hidden = !showDates;
-            rescheduleDates.disabled = !showDates;
+            if (rescheduleDates) {
+                rescheduleDates.hidden = !isReschedule;
+                rescheduleDates.disabled = !isReschedule;
+            }
         }
 
         actionTypeInputs.forEach((input) => {
-            input.addEventListener('change', updateRescheduleDates);
+            input.addEventListener('change', updateActionFields);
         });
 
-        updateRescheduleDates();
+        updateActionFields();
     </script>
 </body>
 </html>

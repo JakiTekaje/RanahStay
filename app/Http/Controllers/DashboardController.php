@@ -4,11 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\Booking;
 use App\Models\Room;
+use App\Services\LiveRiskDataService;
 use Illuminate\Contracts\View\View;
 
 class DashboardController extends Controller
 {
-    public function index(): View
+    public function index(LiveRiskDataService $riskDataService): View
     {
         $now = now();
         $startDate = $now->copy()->startOfDay()->subDays(6);
@@ -78,6 +79,7 @@ class DashboardController extends Controller
                 ])
                 ->all(),
             'year' => $now->year,
+            'riskData' => $riskDataService->snapshot(),
         ];
 
         return view('dashboard', compact('dashboardData'));

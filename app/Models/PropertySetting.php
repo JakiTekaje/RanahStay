@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class PropertySetting extends Model
 {
@@ -19,6 +20,8 @@ class PropertySetting extends Model
         'max_reschedule_shift_days',
         'public_action_link_hours',
         'disaster_mode_active',
+        'disaster_mode_confirmed_at',
+        'disaster_mode_confirmed_by',
         'property_access_reopened',
         'active_bmkg_alerts',
         'bmkg_status',
@@ -33,9 +36,15 @@ class PropertySetting extends Model
             'max_reschedule_shift_days' => 'integer',
             'public_action_link_hours' => 'integer',
             'disaster_mode_active' => 'boolean',
+            'disaster_mode_confirmed_at' => 'datetime',
             'property_access_reopened' => 'boolean',
             'active_bmkg_alerts' => 'array',
             'bmkg_checked_at' => 'datetime',
         ];
+    }
+
+    public function confirmedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'disaster_mode_confirmed_by');
     }
 }

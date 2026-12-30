@@ -57,6 +57,49 @@ class SettingsController extends Controller
         return back()->with('success', 'Informasi penginapan berhasil diperbarui.');
     }
 
+    public function confirmDisasterMode(Request $request, BmkgWeatherAlertMonitor $monitor): RedirectResponse
+    {
+        $user = $this->authenticatedUser($request);
+        $bmkgStatus = $monitor->refresh();
+
+        if ($bmkgStatus['status'] !== 'available' || $bmkgStatus['alerts'] === []) {
+            return back()->withErrors([
+                'disaster_mode' => 'Mode bencana hanya dapat diaktifkan setelah peringatan BMKG aktif berhasil diperiksa.',
+            ]);
+        }
+
+        $propertySettings = PropertySetting::query()->firstOrCreate(
+            ['identifier' => 'property'],
+            ['property_name' => config('app.name'), 'property_province' => 'Sumatera Barat'],
+        );
+        $propertySettings->forceFill([
+            'disaster_mode_active' => true,
+            'disaster_mode_confirmed_at' => now(),
+            'disaster_mode_confirmed_by' => $user->getKey(),
+            'property_access_reopened' => false,
+        ])->save();
+
+        return back()->with('success', 'Mode bencana dikonfirmasi dan diaktifkan oleh operator.');
+    }
+
+    public function deactivateDisasterMode(Request $request): RedirectResponse
+    {
+        $this->authenticatedUser($request);
+
+        $propertySettings = PropertySetting::query()->firstOrCreate(
+            ['identifier' => 'property'],
+            ['property_name' => config('app.name'), 'property_province' => 'Sumatera Barat'],
+        );
+        $propertySettings->forceFill([
+            'disaster_mode_active' => false,
+            'disaster_mode_confirmed_at' => null,
+            'disaster_mode_confirmed_by' => null,
+            'property_access_reopened' => true,
+        ])->save();
+
+        return back()->with('success', 'Mode bencana dinonaktifkan oleh operator. Kebijakan normal kembali berlaku.');
+    }
+
     public function updatePassword(UpdatePasswordSettingsRequest $request): RedirectResponse
     {
         $user = $this->authenticatedUser($request);

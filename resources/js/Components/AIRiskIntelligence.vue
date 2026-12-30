@@ -5,11 +5,19 @@ import { computed } from 'vue';
 const props = defineProps({
     riskScore: {
         type: Number,
-        default: 65,
+        default: null,
     },
     riskLevel: {
         type: String,
-        default: 'Sedang',
+        required: true,
+    },
+    alertCount: {
+        type: Number,
+        default: 0,
+    },
+    sourceAvailable: {
+        type: Boolean,
+        default: false,
     },
     location: {
         type: String,
@@ -26,19 +34,25 @@ const props = defineProps({
 });
 
 const score = computed(() => {
+    if (props.riskScore === null) {
+        return null;
+    }
+
     return Math.min(100, Math.max(0, props.riskScore));
 });
 
 const riskColor = computed(() => {
+    if (!props.sourceAvailable) return '#CBD5E1';
+    if (props.alertCount > 0) return '#FBBF24';
     if (props.riskLevel === 'Tinggi') return '#F87171';
     if (props.riskLevel === 'Rendah') return '#4ADE80';
     return '#FBBF24';
 });
 
 const riskStatus = computed(() => {
-    if (props.riskLevel === 'Tinggi') return 'Perlu perhatian segera';
-    if (props.riskLevel === 'Rendah') return 'Kondisi relatif aman';
-    return 'Perlu pemantauan berkala';
+    if (!props.sourceAvailable) return 'Status peringatan BMKG tidak tersedia';
+    if (props.alertCount > 0) return `${props.alertCount} peringatan BMKG aktif`;
+    return 'Tidak ada peringatan BMKG aktif';
 });
 </script>
 
@@ -72,10 +86,11 @@ const riskStatus = computed(() => {
                 </div>
             </div>
 
-            <!-- Risk Score -->
+            <!-- Risk Status -->
             <div class="mt-9 flex flex-col gap-6 sm:flex-row sm:items-center">
 
                 <div
+                    v-if="score !== null"
                     class="relative flex h-40 w-40 shrink-0 items-center justify-center rounded-full"
                     :style="{
                         background: `conic-gradient(${riskColor} ${score}%, rgba(255,255,255,0.15) ${score}% 100%)`
@@ -92,12 +107,21 @@ const riskStatus = computed(() => {
                     </div>
                 </div>
 
+                <div
+                    v-else
+                    class="flex h-40 w-40 shrink-0 flex-col items-center justify-center rounded-full border-8"
+                    :style="{ borderColor: `${riskColor}55` }"
+                >
+                    <span class="text-4xl font-extrabold">{{ alertCount }}</span>
+                    <span class="mt-1 text-xs text-emerald-100">Peringatan BMKG</span>
+                </div>
+
                 <div class="flex-1">
                     <p class="text-sm text-emerald-100">
-                        Tingkat Risiko
+                        Status pemantauan
                     </p>
 
-                    <h3 class="mt-2 text-3xl font-bold" :style="{ color: riskColor }">
+                    <h3 class="mt-2 text-2xl font-bold" :style="{ color: riskColor }">
                         {{ riskLevel }}
                     </h3>
 
@@ -112,8 +136,8 @@ const riskStatus = computed(() => {
                 </div>
             </div>
 
-            <!-- Indikator Risiko -->
-            <div class="mt-9 border-t border-white/15 pt-6">
+            <!-- Numeric Risk Indicator -->
+            <div v-if="score !== null" class="mt-9 border-t border-white/15 pt-6">
                 <div class="flex items-center justify-between text-sm">
                     <span class="font-medium text-emerald-100">
                         Indikator Risiko
@@ -143,7 +167,7 @@ const riskStatus = computed(() => {
             <!-- Footer -->
             <div class="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-4">
                 <span class="text-xs text-emerald-100/80">
-                    ✨ Analisis RanahStay AI
+                    Sinyal peringatan dini BMKG
                 </span>
 
                 <span class="text-xs text-emerald-100/80">

@@ -23,8 +23,12 @@ class BmkgWeatherAlertMonitor
      *     checked_at: ?string,
      *     error: ?string,
      *     province: string,
+     *     disaster_mode_active: bool,
+     *     disaster_mode_confirmed_at: ?string,
+     *     disaster_mode_confirmed_by_name: ?string,
      *     extended_reschedule_active: bool,
-     *     property_access_reopened: bool
+     *     property_access_reopened: bool,
+     *     requires_operator_confirmation: bool
      * }
      */
     public function refresh(): array
@@ -60,11 +64,12 @@ class BmkgWeatherAlertMonitor
             'bmkg_error' => null,
         ]);
 
-        if ($hasAlerts && ! $settings->disaster_mode_active) {
-            $settings->disaster_mode_active = true;
-            $settings->property_access_reopened = false;
-        } elseif (! $hasAlerts && $settings->disaster_mode_active && $settings->property_access_reopened) {
+        // Alerts never auto-activate disaster mode; operator confirmation is required.
+        // When alerts clear and operator has confirmed access reopened, disaster mode ends automatically.
+        if (! $hasAlerts && $settings->disaster_mode_active && $settings->property_access_reopened) {
             $settings->disaster_mode_active = false;
+            $settings->disaster_mode_confirmed_at = null;
+            $settings->disaster_mode_confirmed_by = null;
         }
 
         $settings->save();
@@ -136,15 +141,26 @@ class BmkgWeatherAlertMonitor
      *     checked_at: ?string,
      *     error: ?string,
      *     province: string,
+     *     disaster_mode_active: bool,
+     *     disaster_mode_confirmed_at: ?string,
+     *     disaster_mode_confirmed_by_name: ?string,
      *     extended_reschedule_active: bool,
-     *     property_access_reopened: bool
+     *     property_access_reopened: bool,
+     *     requires_operator_confirmation: bool
      * }
      */
     private function statusFor(PropertySetting $settings, string $status, ?string $error): array
     {
         $alerts = $settings->active_bmkg_alerts ?? [];
-        $extensionActive = $settings->disaster_mode_active
+        $disasterModeActive = (bool) $settings->disaster_mode_active;
+        $extensionActive = $disasterModeActive
             && (! $settings->property_access_reopened || $alerts !== []);
+        $confirmedByName = null;
+
+        if ($disasterModeActive && $settings->disaster_mode_confirmed_by !== null) {
+            $settings->loadMissing('confirmedBy:id,name');
+            $confirmedByName = $settings->confirmedBy?->name;
+        }
 
         return [
             'status' => $status,
@@ -152,8 +168,12 @@ class BmkgWeatherAlertMonitor
             'checked_at' => $settings->bmkg_checked_at?->toIso8601String(),
             'error' => $error,
             'province' => $settings->property_province,
+            'disaster_mode_active' => $disasterModeActive,
+            'disaster_mode_confirmed_at' => $settings->disaster_mode_confirmed_at?->toIso8601String(),
+            'disaster_mode_confirmed_by_name' => $confirmedByName,
             'extended_reschedule_active' => $extensionActive,
-            'property_access_reopened' => $settings->property_access_reopened,
+            'property_access_reopened' => (bool) $settings->property_access_reopened,
+            'requires_operator_confirmation' => $alerts !== [] && ! $disasterModeActive,
         ];
     }
 }

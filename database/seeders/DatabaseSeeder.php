@@ -41,15 +41,15 @@ class DatabaseSeeder extends Seeder
         );
 
         $raka = Guest::updateOrCreate(
-            ['phone' => '083800270467'],
+            ['phone' => '6283800270467'],
             ['name' => 'Raka Pratama'],
         );
         $siti = Guest::updateOrCreate(
-            ['phone' => '000000000001'],
+            ['phone' => '6282286484323'],
             ['name' => 'Siti Rahma'],
         );
         $bima = Guest::updateOrCreate(
-            ['phone' => '000000000002'],
+            ['phone' => '6282287144944'],
             ['name' => 'Bima Santoso'],
         );
 

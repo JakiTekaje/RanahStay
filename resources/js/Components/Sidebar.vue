@@ -16,9 +16,14 @@ const menuItems = [
         icon: '▤',
         link: routes.bookings,
     },
+    ...(routes.aiAgent ? [{
+        name: 'Agen AI',
+        icon: '✦',
+        link: routes.aiAgent,
+    }] : []),
     {
         name: 'AI Risk Intelligence',
-        icon: '✦',
+        icon: '◈',
         link: routes.home,
     },
     {

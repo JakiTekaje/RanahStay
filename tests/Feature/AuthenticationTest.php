@@ -14,7 +14,9 @@ class AuthenticationTest extends TestCase
     {
         $this->get(route('login'))
             ->assertOk()
-            ->assertViewIs('auth.login');
+            ->assertViewIs('auth.login')
+            ->assertSee('id="toggle-password"', false)
+            ->assertSee('Tampilkan kata sandi', false);
 
         $response = $this->get(route('bookings.index'));
 

@@ -145,9 +145,57 @@
                 </ul>
             @endif
 
+            <div class="mt-5 rounded-xl border p-4 {{ $bmkgStatus['disaster_mode_active'] ? 'border-red-200 bg-red-50' : ($bmkgStatus['requires_operator_confirmation'] ? 'border-amber-300 bg-amber-50' : 'border-slate-200 bg-slate-50') }}">
+                <div class="flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                        <p class="text-sm font-semibold {{ $bmkgStatus['disaster_mode_active'] ? 'text-red-900' : ($bmkgStatus['requires_operator_confirmation'] ? 'text-amber-900' : 'text-slate-800') }}">
+                            Status mode bencana:
+                            @if ($bmkgStatus['disaster_mode_active'])
+                                Aktif (dikonfirmasi operator)
+                            @elseif ($bmkgStatus['requires_operator_confirmation'])
+                                Menunggu konfirmasi operator
+                            @else
+                                Nonaktif
+                            @endif
+                        </p>
+                        <p class="mt-1 text-xs leading-5 {{ $bmkgStatus['disaster_mode_active'] ? 'text-red-800' : ($bmkgStatus['requires_operator_confirmation'] ? 'text-amber-800' : 'text-slate-600') }}">
+                            @if ($bmkgStatus['disaster_mode_active'])
+                                Refund bencana ({{ $propertySettings->disaster_refund_percent }}%) dan reschedule diperpanjang sedang terbuka.
+                                @if ($bmkgStatus['disaster_mode_confirmed_at'])
+                                    Dikonfirmasi {{ \Illuminate\Support\Carbon::parse($bmkgStatus['disaster_mode_confirmed_at'])->timezone('Asia/Jakarta')->format('d M Y H:i') }} WIB{{ $bmkgStatus['disaster_mode_confirmed_by_name'] ? ' oleh '.$bmkgStatus['disaster_mode_confirmed_by_name'] : '' }}.
+                                @endif
+                            @elseif ($bmkgStatus['requires_operator_confirmation'])
+                                Peringatan BMKG bersifat tingkat provinsi ({{ $propertySettings->property_province }}) dan tidak otomatis mengaktifkan mode bencana. Pastikan lokasi/akses penginapan benar-benar terdampak sebelum mengaktifkan.
+                            @else
+                                Refund bencana dan perpanjangan reschedule hanya terbuka setelah ada peringatan BMKG aktif dan konfirmasi manual operator.
+                            @endif
+                        </p>
+                    </div>
+
+                    <div class="flex flex-wrap gap-2">
+                        @if ($bmkgStatus['disaster_mode_active'])
+                            <form method="POST" action="{{ route('settings.disaster-mode.deactivate') }}" onsubmit="return confirm('Nonaktifkan mode bencana dan kembalikan kebijakan booking normal?');">
+                                @csrf
+                                <button type="submit" class="rounded-lg bg-slate-800 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-900">
+                                    Nonaktifkan mode bencana
+                                </button>
+                            </form>
+                        @elseif ($bmkgStatus['status'] === 'available' && $bmkgStatus['alerts'] !== [])
+                            <form method="POST" action="{{ route('settings.disaster-mode.confirm') }}" onsubmit="return confirm('Anda yakin lokasi/akses penginapan terdampak dan ingin membuka refund bencana serta perpanjangan reschedule?');">
+                                @csrf
+                                <button type="submit" class="rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800">
+                                    Konfirmasi & aktifkan mode bencana
+                                </button>
+                            </form>
+                        @endif
+                    </div>
+                </div>
+                @error('disaster_mode') <p class="mt-2 text-sm text-red-700">{{ $message }}</p> @enderror
+            </div>
+
             <p class="mt-4 text-xs leading-5 text-slate-500">
                 Ini adalah sinyal peringatan dini cuaca BMKG, bukan prediksi AI dan bukan data semua jenis bencana atau kondisi jalan.
-                Pemeriksaan berlangsung otomatis setiap 15 menit; perubahan status akses tetap memerlukan konfirmasi admin.
+                Pemeriksaan berlangsung otomatis setiap 15 menit; aktivasi maupun penonaktifan mode bencana memerlukan konfirmasi operator.
             </p>
         </section>
 

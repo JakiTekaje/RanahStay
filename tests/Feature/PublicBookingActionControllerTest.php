@@ -28,6 +28,7 @@ class PublicBookingActionControllerTest extends TestCase
         $response->assertOk()
             ->assertSee($booking->code)
             ->assertSee('Ajukan tindakan')
+            ->assertSee('id="cancellation-reason-field"', false)
             ->assertSee('id="reschedule-dates"', false)
             ->assertSee('hidden disabled', false);
     }
@@ -233,7 +234,7 @@ class PublicBookingActionControllerTest extends TestCase
         $this->assertDatabaseCount('booking_change_requests', 0);
     }
 
-    public function test_disaster_cancellation_is_allowed_in_local_demo_without_active_bmkg_alert(): void
+    public function test_disaster_cancellation_is_rejected_in_local_environment_without_operator_confirmation(): void
     {
         $booking = $this->createBooking();
         $this->fakeBmkgFeed('<rss version="2.0"><channel><title>BMKG</title></channel></rss>');
@@ -244,26 +245,51 @@ class PublicBookingActionControllerTest extends TestCase
 
         $this->get($signedUrl)
             ->assertOk()
-            ->assertSee('Bencana alam')
-            ->assertSee('(mode demo)');
+            ->assertSee('menunggu konfirmasi mode bencana oleh operator');
 
         $this->post($signedUrl, [
             'action_type' => 'cancel',
             'cancellation_reason' => 'disaster',
-        ])->assertOk()->assertViewIs('booking-actions.whatsapp-redirect');
+        ])->assertSessionHasErrors('cancellation_reason');
 
-        $this->assertDatabaseHas('booking_change_requests', [
-            'booking_id' => $booking->id,
+        $this->assertDatabaseCount('booking_change_requests', 0);
+    }
+
+    public function test_active_sumatera_barat_bmkg_alert_alone_does_not_open_disaster_refund_or_unlimited_reschedule(): void
+    {
+        $booking = $this->createBooking();
+        $this->configureWhatsAppAdminNumber();
+        $this->fakeBmkgFeed(
+            '<rss version="2.0"><channel><item><title>Hujan Lebat di Sumatera Barat</title>'
+            .'<description>Waspada hujan lebat.</description><pubDate>Tue, 29 Dec 2026 10:00:00 +0000</pubDate>'
+            .'</item></channel></rss>',
+        );
+
+        $this->post($this->signedUrl($booking), [
+            'action_type' => 'cancel',
             'cancellation_reason' => 'disaster',
-            'status' => 'pending',
-            'refund_percent' => 80,
-            'refund_amount' => 800000,
+        ])->assertSessionHasErrors('cancellation_reason');
+
+        $this->post($this->signedUrl($booking), [
+            'action_type' => 'reschedule',
+            'new_check_in' => '2027-07-20',
+            'new_check_out' => '2027-07-22',
+        ])->assertSessionHasErrors('new_check_in');
+
+        $this->assertDatabaseCount('booking_change_requests', 0);
+        $this->assertDatabaseHas('property_settings', [
+            'identifier' => 'property',
+            'disaster_mode_active' => 0,
         ]);
     }
 
-    public function test_active_sumatera_barat_bmkg_alert_allows_eighty_percent_disaster_refund_request(): void
+    public function test_operator_confirmed_disaster_mode_allows_eighty_percent_disaster_refund_and_extended_reschedule(): void
     {
         $booking = $this->createBooking();
+        PropertySetting::query()->where('identifier', 'property')->update([
+            'disaster_mode_active' => true,
+            'property_access_reopened' => false,
+        ]);
         $this->configureWhatsAppAdminNumber();
         $this->fakeBmkgFeed(
             '<rss version="2.0"><channel><item><title>Hujan Lebat di Sumatera Barat</title>'
