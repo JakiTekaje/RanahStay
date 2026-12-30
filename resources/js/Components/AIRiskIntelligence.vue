@@ -21,15 +21,15 @@ const props = defineProps({
     },
     location: {
         type: String,
-        default: 'Padang, Sumatera Barat',
+        default: '',
     },
     description: {
         type: String,
-        default: 'Terdapat potensi risiko yang perlu mendapatkan perhatian dan pemantauan lebih lanjut.',
+        default: 'Belum ada data risiko yang dapat ditampilkan.',
     },
     lastUpdated: {
         type: String,
-        default: 'Baru saja',
+        default: '-',
     },
 });
 
@@ -42,11 +42,11 @@ const score = computed(() => {
 });
 
 const riskColor = computed(() => {
+    if (props.riskLevel === 'Tinggi') return '#f0aaa4';
+    if (props.riskLevel === 'Rendah') return '#9dc3b3';
+    if (props.alertCount > 0) return '#e7c27d';
     if (!props.sourceAvailable) return '#CBD5E1';
-    if (props.alertCount > 0) return '#FBBF24';
-    if (props.riskLevel === 'Tinggi') return '#F87171';
-    if (props.riskLevel === 'Rendah') return '#4ADE80';
-    return '#FBBF24';
+    return '#e7c27d';
 });
 
 const riskStatus = computed(() => {
@@ -57,7 +57,7 @@ const riskStatus = computed(() => {
 </script>
 
 <template>
-    <section class="relative h-full overflow-hidden rounded-2xl bg-gradient-to-br from-[#004D43] via-[#006451] to-[#003D36] p-6 text-white shadow-lg">
+    <section class="relative h-full overflow-hidden rounded-2xl bg-gradient-to-br from-[#45685c] via-[#5a8070] to-[#3f5f54] p-6 text-white shadow-lg">
 
         <!-- Dekorasi Background -->
         <div class="absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/5"></div>
@@ -96,7 +96,7 @@ const riskStatus = computed(() => {
                         background: `conic-gradient(${riskColor} ${score}%, rgba(255,255,255,0.15) ${score}% 100%)`
                     }"
                 >
-                    <div class="flex h-32 w-32 flex-col items-center justify-center rounded-full bg-[#06483F]">
+                    <div class="flex h-32 w-32 flex-col items-center justify-center rounded-full bg-[#43665a]">
                         <span class="text-4xl font-extrabold">
                             {{ score }}
                         </span>
@@ -167,7 +167,7 @@ const riskStatus = computed(() => {
             <!-- Footer -->
             <div class="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-4">
                 <span class="text-xs text-emerald-100/80">
-                    Sinyal peringatan dini BMKG
+                    Sinyal peringatan dini BMKG · Sumber: Open-Meteo & BMKG
                 </span>
 
                 <span class="text-xs text-emerald-100/80">

@@ -1,6 +1,5 @@
-
 <script setup>
-import { ref, onMounted, onBeforeUnmount, watch, nextTick } from 'vue';
+import { computed, ref, onMounted, onBeforeUnmount, watch, nextTick } from 'vue';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
@@ -9,271 +8,138 @@ const props = defineProps({
         type: Array,
         default: () => [],
     },
+    province: {
+        type: String,
+        default: '',
+    },
 });
 
 const emit = defineEmits(['select-location']);
 
 const mapElement = ref(null);
-const mapStatus = ref('Memuat peta...');
-const weatherData = ref({});
 
 let map = null;
 let locationLayer = null;
 let radarLayer = null;
-let weatherRequestId = 0;
 
-// Batas area pemantauan Sumatera Barat, termasuk Kepulauan Mentawai.
-const sumbarBounds = L.latLngBounds(
-    [-3.5, 98.5],
-    [0.5, 101.9]
-);
-
-// Informasi cuaca berdasarkan kode WMO dari Open-Meteo.
-function getWeatherInfo(code) {
-    if (code === 0) {
-        return {
-            icon: '☀️',
-            condition: 'Cerah',
-        };
-    }
-
-    if (code === 1) {
-        return {
-            icon: '🌤️',
-            condition: 'Cerah berawan',
-        };
-    }
-
-    if (code === 2) {
-        return {
-            icon: '⛅',
-            condition: 'Berawan sebagian',
-        };
-    }
-
-    if (code === 3) {
-        return {
-            icon: '☁️',
-            condition: 'Mendung',
-        };
-    }
-
-    if (code === 45 || code === 48) {
-        return {
-            icon: '🌫️',
-            condition: 'Berkabut',
-        };
-    }
-
-    if ([51, 53, 55, 56, 57].includes(code)) {
-        return {
-            icon: '🌦️',
-            condition: 'Gerimis',
-        };
-    }
-
-    if ([61, 63, 65, 66, 67, 80, 81, 82].includes(code)) {
-        return {
-            icon: '🌧️',
-            condition: 'Hujan',
-        };
-    }
-
-    if ([71, 73, 75, 77, 85, 86].includes(code)) {
-        return {
-            icon: '🌨️',
-            condition: 'Salju',
-        };
-    }
-
-    if ([95, 96, 99].includes(code)) {
-        return {
-            icon: '⛈️',
-            condition: 'Hujan petir',
-        };
-    }
-
-    return {
-        icon: '❔',
-        condition: 'Kondisi tidak diketahui',
-    };
-}
-
-// Warna garis penanda berdasarkan kategori risiko contoh.
 function getRiskColor(level) {
-    if (level === 'Tinggi') return '#DC2626';
-    if (level === 'Sedang') return '#F59E0B';
-    return '#078B5B';
+    if (level === 'Tinggi') return '#d9827d';
+    if (level === 'Sedang') return '#dfb06b';
+    return '#6b9484';
 }
 
-// Memastikan koordinat berada dalam area peta.
+function escapeHtml(value) {
+    return String(value ?? '')
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#039;');
+}
+
 function validLocations() {
     return props.locations.filter(location => {
         const lat = Number(location.lat);
         const lng = Number(location.lng);
 
-        return (
-            Number.isFinite(lat) &&
-            Number.isFinite(lng) &&
-            sumbarBounds.contains([lat, lng])
-        );
+        return Number.isFinite(lat) && Number.isFinite(lng);
     });
 }
 
-// Mengambil kondisi cuaca aktual untuk setiap titik wilayah.
-async function loadWeather() {
-    const requestId = ++weatherRequestId;
+const mapStatus = computed(() => {
     const locations = validLocations();
 
-    const results = await Promise.all(
-        locations.map(async location => {
-            try {
-                const url = new URL(
-                    'https://api.open-meteo.com/v1/forecast'
-                );
-
-                url.search = new URLSearchParams({
-                    latitude: location.lat,
-                    longitude: location.lng,
-                    current: [
-                        'temperature_2m',
-                        'relative_humidity_2m',
-                        'precipitation',
-                        'weather_code',
-                        'wind_speed_10m',
-                    ].join(','),
-                    timezone: 'Asia/Jakarta',
-                }).toString();
-
-                const response = await fetch(url);
-
-                if (!response.ok) {
-                    throw new Error('Gagal mengambil data cuaca');
-                }
-
-                const data = await response.json();
-                const current = data.current;
-
-                return {
-                    id: location.id,
-                    ...getWeatherInfo(current.weather_code),
-                    temperature: current.temperature_2m,
-                    humidity: current.relative_humidity_2m,
-                    precipitation: current.precipitation,
-                    windSpeed: current.wind_speed_10m,
-                    available: true,
-                };
-            } catch (error) {
-                console.error(
-                    `Gagal mengambil cuaca ${location.name}:`,
-                    error
-                );
-
-                return {
-                    id: location.id,
-                    icon: '❔',
-                    condition: 'Data cuaca tidak tersedia',
-                    available: false,
-                };
-            }
-        })
-    );
-
-    // Mengabaikan hasil permintaan lama jika ada perubahan filter.
-    if (requestId !== weatherRequestId) return;
-
-    const newWeatherData = {};
-
-    results.forEach(item => {
-        newWeatherData[item.id] = item;
-    });
-
-    weatherData.value = newWeatherData;
-
-    drawLocations();
-
-    const availableWeatherCount = results.filter((item) => item.available).length;
-
     if (locations.length === 0) {
-        mapStatus.value = 'Tidak ada titik pemantauan yang valid';
-    } else if (availableWeatherCount === 0) {
-        mapStatus.value = 'Data cuaca tidak tersedia';
-    } else if (availableWeatherCount < locations.length) {
-        mapStatus.value = `Data cuaca tersedia untuk ${availableWeatherCount} dari ${locations.length} wilayah`;
-    } else {
-        mapStatus.value = 'Pemantauan cuaca Sumatera Barat';
+        return 'Tidak ada titik pemantauan yang valid';
     }
-}
 
-// Isi popup ketika ikon cuaca diklik.
+    const available = locations.filter(location => location.weather?.available).length;
+
+    if (available === 0) {
+        return 'Data cuaca tidak tersedia';
+    }
+
+    if (available < locations.length) {
+        return `Data cuaca tersedia untuk ${available} dari ${locations.length} titik`;
+    }
+
+    return `Pemantauan cuaca real${props.province ? ` · ${props.province}` : ''}`;
+});
+
 function popupContent(location) {
-    const weather = weatherData.value[location.id];
+    const weather = location.weather;
+    const isAvailable = Boolean(weather?.available);
+    const riskLevel = escapeHtml(location.riskLevel);
+    const riskScore = location.riskScore ?? '—';
 
-    const weatherSection = weather?.available
+    const weatherSection = isAvailable
         ? `
-            <div style="margin-top:12px;padding:12px;background:#F0F8F3;border-radius:12px;">
-                <div style="font-size:14px;font-weight:700;color:#056653;">
-                    ${weather.icon} ${weather.condition}
+            <div style="margin-top:12px;padding:12px;background:#f3f8f5;border-radius:12px;">
+                <div style="font-size:14px;font-weight:700;color:#527567;">
+                    ${escapeHtml(weather.icon)} ${escapeHtml(weather.condition)}
                 </div>
 
                 <div style="margin-top:8px;font-size:13px;color:#475569;">
-                    Suhu: <strong>${weather.temperature}°C</strong><br>
-                    Kelembapan: <strong>${weather.humidity}%</strong><br>
-                    Curah hujan: <strong>${weather.precipitation} mm</strong><br>
-                    Kecepatan angin: <strong>${weather.windSpeed} km/jam</strong>
+                    Suhu: <strong>${escapeHtml(weather.temperature)}°C</strong><br>
+                    Kelembapan: <strong>${escapeHtml(weather.humidity)}%</strong><br>
+                    Curah hujan: <strong>${escapeHtml(weather.precipitation ?? 0)} mm</strong><br>
+                    Kecepatan angin: <strong>${escapeHtml(weather.wind_speed)} km/jam</strong>
                 </div>
             </div>
         `
         : `
             <div style="margin-top:12px;padding:12px;background:#F8FAFC;border-radius:12px;">
-                <span>${weather?.icon ?? '❔'}</span>
-                <strong>${weather?.condition ?? 'Menunggu data cuaca'}</strong>
+                <span>❔</span>
+                <strong>Data cuaca tidak tersedia</strong>
             </div>
         `;
 
+    const distanceInfo = !location.is_property && location.distance_km
+        ? `<p style="margin:5px 0;color:#64748B;font-size:11px;">± ${escapeHtml(location.distance_km)} km dari penginapan</p>`
+        : '';
+
     return `
         <div style="min-width:190px;font-family:Arial,sans-serif;">
-            <h3 style="margin:0;color:#004D43;font-size:15px;font-weight:700;">
-                ${location.name}
+            <h3 style="margin:0;color:#45685c;font-size:15px;font-weight:700;">
+                ${escapeHtml(location.name)}
             </h3>
 
             <p style="margin:5px 0;color:#64748B;font-size:12px;">
-                ${location.category} · ${location.capital ?? ''}
+                ${escapeHtml(location.category)} · ${escapeHtml(location.capital ?? '')}
             </p>
 
+            ${distanceInfo}
             ${weatherSection}
 
             <div style="margin-top:10px;font-size:12px;color:#64748B;">
-                Tingkat risiko contoh:
+                Tingkat risiko:
                 <strong style="color:${getRiskColor(location.riskLevel)};">
-                    ${location.riskLevel}
+                    ${riskLevel} (${escapeHtml(riskScore)}/100)
                 </strong>
             </div>
         </div>
     `;
 }
 
-// Membuat ikon cuaca tanpa tulisan nama kota.
 function createWeatherIcon(location) {
-    const weather = weatherData.value[location.id];
-
-    const icon = weather?.icon ?? '⏳';
+    const weather = location.weather;
+    const icon = weather?.available ? (weather.icon ?? '❔') : '❔';
     const borderColor = getRiskColor(location.riskLevel);
+    const propertyClass = location.is_property ? ' weather-marker--property' : '';
 
     return L.divIcon({
         className: 'weather-marker-wrapper',
         html: `
-            <div class="weather-marker" style="border-color:${borderColor};">
+            <div class="weather-marker${propertyClass}" style="border-color:${borderColor};">
                 <span>${icon}</span>
             </div>
         `,
-        iconSize: [44, 44],
-        iconAnchor: [22, 22],
+        iconSize: location.is_property ? [52, 52] : [44, 44],
+        iconAnchor: location.is_property ? [26, 26] : [22, 22],
         popupAnchor: [0, -22],
     });
 }
 
-// Menampilkan semua ikon cuaca pada peta.
 function drawLocations() {
     if (!map || !locationLayer) return;
 
@@ -281,7 +147,7 @@ function drawLocations() {
 
     validLocations().forEach(location => {
         const marker = L.marker(
-            [location.lat, location.lng],
+            [Number(location.lat), Number(location.lng)],
             {
                 icon: createWeatherIcon(location),
                 title: location.name,
@@ -303,7 +169,28 @@ function drawLocations() {
     });
 }
 
-// Menampilkan lapisan radar hujan.
+function fitToLocations() {
+    if (!map) return;
+
+    const locations = validLocations();
+
+    if (locations.length === 0) return;
+
+    if (locations.length === 1) {
+        map.setView([Number(locations[0].lat), Number(locations[0].lng)], 10);
+        return;
+    }
+
+    const bounds = L.latLngBounds(
+        locations.map(location => [Number(location.lat), Number(location.lng)])
+    );
+
+    map.fitBounds(bounds, {
+        padding: [30, 30],
+        maxZoom: 9,
+    });
+}
+
 async function loadRadar() {
     try {
         const response = await fetch(
@@ -342,15 +229,12 @@ async function loadRadar() {
     }
 }
 
-// Inisialisasi peta.
 async function initializeMap() {
     if (!mapElement.value) return;
 
     map = L.map(mapElement.value, {
-        minZoom: 6,
+        minZoom: 4,
         maxZoom: 12,
-        maxBounds: sumbarBounds,
-        maxBoundsViscosity: 0.8,
     });
 
     L.tileLayer(
@@ -361,21 +245,12 @@ async function initializeMap() {
         }
     ).addTo(map);
 
-    map.fitBounds(sumbarBounds, {
-        padding: [15, 15],
-        maxZoom: 8,
-    });
-
     locationLayer = L.layerGroup().addTo(map);
 
     drawLocations();
+    fitToLocations();
 
-    mapStatus.value = 'Mengambil data cuaca...';
-
-    await Promise.all([
-        loadWeather(),
-        loadRadar(),
-    ]);
+    await loadRadar();
 
     await nextTick();
     map.invalidateSize();
@@ -385,14 +260,13 @@ onMounted(() => {
     initializeMap();
 });
 
-// Perbarui titik ketika filter atau data wilayah berubah.
 watch(
     () => props.locations,
     () => {
         if (!map) return;
 
         drawLocations();
-        loadWeather();
+        fitToLocations();
     },
     {
         deep: true,
@@ -400,11 +274,11 @@ watch(
 );
 
 onBeforeUnmount(() => {
-    weatherRequestId++;
-
     if (map) {
         map.remove();
         map = null;
+        locationLayer = null;
+        radarLayer = null;
     }
 });
 </script>
@@ -413,9 +287,9 @@ onBeforeUnmount(() => {
     <div class="map-container">
         <div class="map-toolbar">
             <div>
-                <h3>Peta Cuaca Sumatera Barat</h3>
+                <h3>Peta Cuaca {{ province || 'Lokasi Penginapan' }}</h3>
                 <p>
-                    Ikon menunjukkan kondisi cuaca pada titik pemantauan.
+                    Ikon menunjukkan kondisi cuaca real Open-Meteo di titik penginapan dan kota-kota sekitarnya.
                 </p>
             </div>
 
@@ -433,11 +307,13 @@ onBeforeUnmount(() => {
 
             <div class="legend-items">
                 <span>☀️ Cerah</span>
-                <span>🌤️ Cerah berawan</span>
+                <span>⛅ Cerah berawan</span>
                 <span>☁️ Mendung</span>
+                <span>🌦️ Gerimis</span>
                 <span>🌧️ Hujan</span>
                 <span>⛈️ Hujan petir</span>
-                <span>🌫️ Kabut</span>
+                <span>🌫️ Berkabut</span>
+                <span>🌨️ Salju</span>
             </div>
         </div>
 
@@ -467,7 +343,7 @@ onBeforeUnmount(() => {
 }
 
 .map-toolbar h3 {
-    color: #004D43;
+    color: #45685c;
     font-size: 16px;
     font-weight: 800;
 }
@@ -484,8 +360,8 @@ onBeforeUnmount(() => {
     gap: 7px;
     padding: 8px 12px;
     border-radius: 20px;
-    background: #E8F6EF;
-    color: #056653;
+    background: #eef5f1;
+    color: #527567;
     font-size: 11px;
     font-weight: 700;
 }
@@ -494,14 +370,14 @@ onBeforeUnmount(() => {
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: #078B5B;
+    background: #6b9484;
 }
 
 .leaflet-map {
     width: 100%;
     height: 560px;
     z-index: 1;
-    background: #e8f0ed;
+    background: #eaf1ed;
 }
 
 .weather-legend {
@@ -532,8 +408,8 @@ onBeforeUnmount(() => {
     align-items: center;
     gap: 8px;
     padding: 12px 20px;
-    background: #F0F8F3;
-    color: #056653;
+    background: #f3f8f5;
+    color: #527567;
     font-size: 11px;
 }
 
@@ -542,7 +418,7 @@ onBeforeUnmount(() => {
     height: 9px;
     flex-shrink: 0;
     border-radius: 50%;
-    background: #078B5B;
+    background: #6b9484;
 }
 </style>
 
@@ -559,12 +435,19 @@ onBeforeUnmount(() => {
     height: 42px;
     align-items: center;
     justify-content: center;
-    border: 3px solid #078B5B;
+    border: 3px solid #6b9484;
     border-radius: 50%;
     background: white;
     box-shadow: 0 3px 12px rgba(0, 0, 0, 0.22);
     font-size: 23px;
     transition: transform 0.2s ease;
+}
+
+.weather-marker--property {
+    width: 50px;
+    height: 50px;
+    box-shadow: 0 0 0 4px rgba(4, 120, 87, 0.18), 0 4px 14px rgba(0, 0, 0, 0.28);
+    font-size: 25px;
 }
 
 .weather-marker:hover {

@@ -8,6 +8,7 @@ use App\Http\Requests\UpdatePropertySettingsRequest;
 use App\Models\PropertySetting;
 use App\Models\User;
 use App\Services\BmkgWeatherAlertMonitor;
+use App\Services\PropertyGeocoder;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,13 +18,11 @@ class SettingsController extends Controller
     public function index(Request $request, BmkgWeatherAlertMonitor $monitor): View
     {
         $user = $this->authenticatedUser($request);
-        $propertySettings = PropertySetting::query()->firstOrCreate(
-            ['identifier' => 'property'],
-            ['property_name' => config('app.name'), 'property_province' => 'Sumatera Barat'],
-        );
+        $propertySettings = PropertySetting::current();
         $bmkgStatus = $monitor->refresh();
+        $resolvedLocation = $propertySettings->resolvedLocation();
 
-        return view('settings.index', compact('user', 'propertySettings', 'bmkgStatus'));
+        return view('settings.index', compact('user', 'propertySettings', 'bmkgStatus', 'resolvedLocation'));
     }
 
     public function updateAccount(UpdateAccountSettingsRequest $request): RedirectResponse
@@ -46,12 +45,43 @@ class SettingsController extends Controller
     public function updateProperty(
         UpdatePropertySettingsRequest $request,
         BmkgWeatherAlertMonitor $monitor,
+        PropertyGeocoder $geocoder,
     ): RedirectResponse {
-        $propertySettings = PropertySetting::query()->firstOrCreate(
-            ['identifier' => 'property'],
-            ['property_name' => config('app.name'), 'property_province' => 'Sumatera Barat'],
-        );
-        $propertySettings->fill($request->validated())->save();
+        $propertySettings = PropertySetting::current();
+        $attributes = $request->validated();
+        $city = trim((string) $attributes['property_city']);
+        $province = trim((string) $attributes['property_province']);
+        $manualLatitude = $attributes['property_latitude'] ?? null;
+        $manualLongitude = $attributes['property_longitude'] ?? null;
+        $hasManualCoordinates = $manualLatitude !== null && $manualLongitude !== null;
+        $locationChanged = $city !== (string) $propertySettings->property_city
+            || $province !== (string) $propertySettings->property_province;
+        $hasStoredCoordinates = $propertySettings->property_latitude !== null
+            && $propertySettings->property_longitude !== null;
+
+        if ($hasManualCoordinates) {
+            $attributes['property_latitude'] = (float) $manualLatitude;
+            $attributes['property_longitude'] = (float) $manualLongitude;
+        } elseif ($locationChanged || ! $hasStoredCoordinates) {
+            $coordinates = $geocoder->geocode($city, $province);
+
+            if ($coordinates === null) {
+                return back()
+                    ->withInput()
+                    ->withErrors([
+                        'property_city' => 'Lokasi penginapan tidak dapat ditemukan otomatis. Periksa kembali kota/provinsi atau isi koordinat secara manual.',
+                    ]);
+            }
+
+            $attributes['property_latitude'] = $coordinates['latitude'];
+            $attributes['property_longitude'] = $coordinates['longitude'];
+        } else {
+            unset($attributes['property_latitude'], $attributes['property_longitude']);
+        }
+
+        $attributes['property_city'] = $city;
+        $attributes['property_province'] = $province;
+        $propertySettings->fill($attributes)->save();
         $monitor->refresh();
 
         return back()->with('success', 'Informasi penginapan berhasil diperbarui.');
@@ -68,10 +98,7 @@ class SettingsController extends Controller
             ]);
         }
 
-        $propertySettings = PropertySetting::query()->firstOrCreate(
-            ['identifier' => 'property'],
-            ['property_name' => config('app.name'), 'property_province' => 'Sumatera Barat'],
-        );
+        $propertySettings = PropertySetting::current();
         $propertySettings->forceFill([
             'disaster_mode_active' => true,
             'disaster_mode_confirmed_at' => now(),
@@ -86,10 +113,7 @@ class SettingsController extends Controller
     {
         $this->authenticatedUser($request);
 
-        $propertySettings = PropertySetting::query()->firstOrCreate(
-            ['identifier' => 'property'],
-            ['property_name' => config('app.name'), 'property_province' => 'Sumatera Barat'],
-        );
+        $propertySettings = PropertySetting::current();
         $propertySettings->forceFill([
             'disaster_mode_active' => false,
             'disaster_mode_confirmed_at' => null,

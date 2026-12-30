@@ -223,13 +223,7 @@ class PublicBookingActionController extends Controller
 
     private function propertySettings(): PropertySetting
     {
-        return PropertySetting::query()->firstOrCreate(
-            ['identifier' => 'property'],
-            [
-                'property_name' => config('app.name'),
-                'property_province' => 'Sumatera Barat',
-            ],
-        );
+        return PropertySetting::current();
     }
 
     private function canRequestDisasterCancellation(bool $extendedRescheduleActive): bool

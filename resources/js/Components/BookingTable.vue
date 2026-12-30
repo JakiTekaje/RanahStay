@@ -4,10 +4,6 @@ defineProps({
         type: Array,
         default: () => [],
     },
-    searchTerm: {
-        type: String,
-        default: '',
-    },
 })
 
 const statusClass = (status) => {
@@ -151,7 +147,7 @@ const formatCurrency = (amount) => new Intl.NumberFormat('id-ID', {
                             colspan="6"
                             class="px-6 py-10 text-center text-sm text-gray-400"
                         >
-                            {{ searchTerm ? 'Tidak ada booking yang cocok.' : 'Belum ada data booking.' }}
+                            Belum ada data booking.
                         </td>
                     </tr>
 

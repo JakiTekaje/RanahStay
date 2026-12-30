@@ -1,273 +1,81 @@
-
 <script setup>
-import { ref, computed } from 'vue';
+import { computed, ref } from 'vue';
 import AppLayout from '../Layouts/AppLayout.vue';
 import RiskMap from '../Components/RiskMap.vue';
 
-// ========================================
-// DATA WILAYAH SUMATERA BARAT
-// ========================================
+const props = defineProps({
+    riskMapData: {
+        type: Object,
+        default: () => ({
+            location: '-',
+            province: '',
+            city: '',
+            property_name: '',
+            points: [],
+            bmkg_alerts: [],
+        }),
+    },
+});
 
-const locations = ref([
-    {
-        id: 1,
-        name: 'Kabupaten Pesisir Selatan',
-        capital: 'Painan',
-        category: 'Kabupaten',
-        riskLevel: 'Tinggi',
-        riskScore: 82,
-        description: 'Wilayah pesisir yang perlu memperhatikan perubahan cuaca, curah hujan, dan kondisi gelombang.',
-        lat: -1.35,
-        lng: 100.57,
-    },
-    {
-        id: 2,
-        name: 'Kabupaten Solok',
-        capital: 'Arosuka',
-        category: 'Kabupaten',
-        riskLevel: 'Sedang',
-        riskScore: 58,
-        description: 'Wilayah dataran tinggi yang perlu memperhatikan potensi hujan dan perubahan kondisi cuaca.',
-        lat: -0.92,
-        lng: 100.62,
-    },
-    {
-        id: 3,
-        name: 'Kabupaten Sijunjung',
-        capital: 'Muaro Sijunjung',
-        category: 'Kabupaten',
-        riskLevel: 'Rendah',
-        riskScore: 28,
-        description: 'Pemantauan kondisi cuaca dan lingkungan tetap diperlukan.',
-        lat: -0.69,
-        lng: 100.95,
-    },
-    {
-        id: 4,
-        name: 'Kabupaten Tanah Datar',
-        capital: 'Batusangkar',
-        category: 'Kabupaten',
-        riskLevel: 'Sedang',
-        riskScore: 61,
-        description: 'Wilayah perbukitan yang perlu memperhatikan potensi hujan dan kondisi lingkungan.',
-        lat: -0.46,
-        lng: 100.58,
-    },
-    {
-        id: 5,
-        name: 'Kabupaten Padang Pariaman',
-        capital: 'Parit Malintang',
-        category: 'Kabupaten',
-        riskLevel: 'Tinggi',
-        riskScore: 76,
-        description: 'Wilayah yang perlu mewaspadai curah hujan tinggi dan potensi genangan.',
-        lat: -0.55,
-        lng: 100.28,
-    },
-    {
-        id: 6,
-        name: 'Kabupaten Agam',
-        capital: 'Lubuk Basung',
-        category: 'Kabupaten',
-        riskLevel: 'Sedang',
-        riskScore: 64,
-        description: 'Wilayah perbukitan dan sekitar Danau Maninjau yang perlu memperhatikan kondisi cuaca.',
-        lat: -0.32,
-        lng: 99.99,
-    },
-    {
-        id: 7,
-        name: 'Kabupaten Lima Puluh Kota',
-        capital: 'Sarilamak',
-        category: 'Kabupaten',
-        riskLevel: 'Rendah',
-        riskScore: 32,
-        description: 'Pemantauan cuaca diperlukan terutama pada wilayah perbukitan.',
-        lat: -0.10,
-        lng: 100.63,
-    },
-    {
-        id: 8,
-        name: 'Kabupaten Pasaman',
-        capital: 'Lubuk Sikaping',
-        category: 'Kabupaten',
-        riskLevel: 'Sedang',
-        riskScore: 55,
-        description: 'Wilayah yang perlu memperhatikan perubahan cuaca dan curah hujan.',
-        lat: 0.13,
-        lng: 100.17,
-    },
-    {
-        id: 9,
-        name: 'Kabupaten Pasaman Barat',
-        capital: 'Simpang Empat',
-        category: 'Kabupaten',
-        riskLevel: 'Tinggi',
-        riskScore: 79,
-        description: 'Wilayah yang perlu memperhatikan hujan lebat dan potensi bencana hidrometeorologi.',
-        lat: 0.08,
-        lng: 99.82,
-    },
-    {
-        id: 10,
-        name: 'Kabupaten Dharmasraya',
-        capital: 'Pulau Punjung',
-        category: 'Kabupaten',
-        riskLevel: 'Rendah',
-        riskScore: 25,
-        description: 'Pemantauan kondisi cuaca dan lingkungan secara berkala.',
-        lat: -1.10,
-        lng: 101.57,
-    },
-    {
-        id: 11,
-        name: 'Kabupaten Solok Selatan',
-        capital: 'Padang Aro',
-        category: 'Kabupaten',
-        riskLevel: 'Sedang',
-        riskScore: 60,
-        description: 'Wilayah perbukitan yang perlu memperhatikan hujan dan kondisi lingkungan.',
-        lat: -1.53,
-        lng: 101.25,
-    },
-    {
-        id: 12,
-        name: 'Kabupaten Kepulauan Mentawai',
-        capital: 'Tuapejat',
-        category: 'Kabupaten',
-        riskLevel: 'Tinggi',
-        riskScore: 84,
-        description: 'Wilayah kepulauan yang perlu memperhatikan cuaca laut, gelombang, dan hujan.',
-        lat: -2.00,
-        lng: 99.63,
-    },
-    {
-        id: 13,
-        name: 'Kota Padang',
-        capital: 'Padang',
-        category: 'Kota',
-        riskLevel: 'Tinggi',
-        riskScore: 85,
-        description: 'Wilayah perkotaan dan pesisir yang perlu memperhatikan curah hujan serta potensi banjir.',
-        lat: -0.95,
-        lng: 100.36,
-    },
-    {
-        id: 14,
-        name: 'Kota Solok',
-        capital: 'Solok',
-        category: 'Kota',
-        riskLevel: 'Rendah',
-        riskScore: 30,
-        description: 'Pemantauan kondisi cuaca dilakukan secara berkala.',
-        lat: -0.79,
-        lng: 100.65,
-    },
-    {
-        id: 15,
-        name: 'Kota Sawahlunto',
-        capital: 'Sawahlunto',
-        category: 'Kota',
-        riskLevel: 'Sedang',
-        riskScore: 53,
-        description: 'Wilayah perbukitan yang perlu memperhatikan perubahan cuaca.',
-        lat: -0.68,
-        lng: 100.78,
-    },
-    {
-        id: 16,
-        name: 'Kota Padang Panjang',
-        capital: 'Padang Panjang',
-        category: 'Kota',
-        riskLevel: 'Sedang',
-        riskScore: 65,
-        description: 'Wilayah dataran tinggi yang perlu memperhatikan intensitas hujan.',
-        lat: -0.47,
-        lng: 100.40,
-    },
-    {
-        id: 17,
-        name: 'Kota Bukittinggi',
-        capital: 'Bukittinggi',
-        category: 'Kota',
-        riskLevel: 'Rendah',
-        riskScore: 25,
-        description: 'Pemantauan kondisi cuaca dan lingkungan secara berkala.',
-        lat: -0.30,
-        lng: 100.37,
-    },
-    {
-        id: 18,
-        name: 'Kota Payakumbuh',
-        capital: 'Payakumbuh',
-        category: 'Kota',
-        riskLevel: 'Rendah',
-        riskScore: 29,
-        description: 'Pemantauan kondisi cuaca dan lingkungan tetap diperlukan.',
-        lat: -0.22,
-        lng: 100.63,
-    },
-    {
-        id: 19,
-        name: 'Kota Pariaman',
-        capital: 'Pariaman',
-        category: 'Kota',
-        riskLevel: 'Sedang',
-        riskScore: 57,
-        description: 'Wilayah pesisir yang perlu memperhatikan perubahan cuaca dan kondisi laut.',
-        lat: -0.62,
-        lng: 100.12,
-    },
-]);
-
-// ========================================
-// FILTER RISIKO
-// ========================================
+const locations = computed(() => props.riskMapData.points ?? []);
 
 const filters = ['Semua', 'Tinggi', 'Sedang', 'Rendah'];
 
 const selectedFilter = ref('Semua');
+const selectedLocation = ref(null);
 
-const selectedLocation = ref(locations.value[0]);
+const activeLocation = computed(() => selectedLocation.value ?? locations.value[0] ?? null);
 
 const filteredLocations = computed(() => {
     if (selectedFilter.value === 'Semua') {
         return locations.value;
     }
 
-    return locations.value.filter((location) => {
-        return location.riskLevel === selectedFilter.value;
-    });
+    return locations.value.filter((location) => location.riskLevel === selectedFilter.value);
 });
-
-// ========================================
-// JUMLAH WILAYAH SETIAP KATEGORI
-// ========================================
 
 const riskCounts = computed(() => ({
     Semua: locations.value.length,
-    Tinggi: locations.value.filter(
-        (item) => item.riskLevel === 'Tinggi'
-    ).length,
-    Sedang: locations.value.filter(
-        (item) => item.riskLevel === 'Sedang'
-    ).length,
-    Rendah: locations.value.filter(
-        (item) => item.riskLevel === 'Rendah'
-    ).length,
+    Tinggi: locations.value.filter((item) => item.riskLevel === 'Tinggi').length,
+    Sedang: locations.value.filter((item) => item.riskLevel === 'Sedang').length,
+    Rendah: locations.value.filter((item) => item.riskLevel === 'Rendah').length,
 }));
-
-// ========================================
-// PILIH WILAYAH
-// ========================================
 
 function selectLocation(location) {
     selectedLocation.value = location;
 }
+
+function formatNumber(value, digits = 1) {
+    if (value === null || value === undefined) {
+        return '—';
+    }
+
+    return Number(value).toLocaleString('id-ID', { maximumFractionDigits: digits });
+}
+
+function formatWeatherTime(value) {
+    if (!value) {
+        return '—';
+    }
+
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) {
+        return value;
+    }
+
+    return new Intl.DateTimeFormat('id-ID', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+    }).format(date);
+}
 </script>
 
 <template>
-    <AppLayout><div class="min-h-screen bg-[#F8FAF8] px-4 py-8 sm:px-6 lg:px-8">
+    <AppLayout><div class="min-h-screen bg-[#f7f9f8] px-4 py-8 sm:px-6 lg:px-8">
 
         <div class="mx-auto max-w-7xl space-y-7">
 
@@ -280,13 +88,13 @@ function selectLocation(location) {
                     </span>
                 </div>
 
-                <h1 class="text-2xl font-extrabold tracking-tight text-[#164B40] sm:text-3xl">
-                    Peta Risiko Sumatera Barat
+                <h1 class="text-2xl font-extrabold tracking-tight text-[#46655a] sm:text-3xl">
+                    Peta Risiko {{ riskMapData.province || 'Lokasi Penginapan' }}
                 </h1>
 
                 <p class="mt-2 max-w-3xl text-sm leading-6 text-slate-500">
-                    Pantau kondisi cuaca dan sebaran tingkat risiko di seluruh
-                    kabupaten dan kota di Provinsi Sumatera Barat.
+                    Pantau kondisi cuaca real dan tingkat risiko di sekitar {{ riskMapData.location }}:
+                    titik penginapan beserta kota-kota terdekat yang mengikuti lokasi di Pengaturan.
                 </p>
             </header>
 
@@ -295,13 +103,13 @@ function selectLocation(location) {
 
                 <div class="rounded-2xl border border-emerald-100 bg-white p-5 shadow-sm">
                     <p class="text-xs font-semibold text-slate-500">
-                        Total Wilayah
+                        Total Titik
                     </p>
-                    <p class="mt-2 text-3xl font-extrabold text-[#087B59]">
+                    <p class="mt-2 text-3xl font-extrabold text-[#4f7767]">
                         {{ riskCounts.Semua }}
                     </p>
                     <p class="mt-1 text-xs text-slate-400">
-                        Kabupaten dan kota
+                        Penginapan dan kota sekitar
                     </p>
                 </div>
 
@@ -348,21 +156,22 @@ function selectLocation(location) {
 
                 <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
                     <div>
-                        <h2 class="text-lg font-bold text-[#164B40]">
+                        <h2 class="text-lg font-bold text-[#46655a]">
                             Peta Cuaca dan Risiko
                         </h2>
                         <p class="mt-1 text-xs text-slate-400">
-                            Pemantauan kondisi cuaca wilayah Sumatera Barat
+                            Pemantauan kondisi cuaca real di sekitar {{ riskMapData.location }}
                         </p>
                     </div>
 
                     <span class="rounded-full bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700">
-                        19 Wilayah Terpantau
+                        {{ locations.length }} Titik Terpantau
                     </span>
                 </div>
 
                 <RiskMap
                     :locations="locations"
+                    :province="riskMapData.province"
                     @select-location="selectLocation"
                 />
 
@@ -375,12 +184,12 @@ function selectLocation(location) {
                 <div class="rounded-3xl border border-slate-100 bg-white p-5 shadow-sm lg:col-span-2 sm:p-6">
 
                     <div>
-                        <h2 class="text-lg font-bold text-[#164B40]">
+                        <h2 class="text-lg font-bold text-[#46655a]">
                             Filter Tingkat Risiko
                         </h2>
 
                         <p class="mt-1 text-sm text-slate-500">
-                            Pilih kategori untuk melihat nama wilayah berdasarkan tingkat risikonya.
+                            Pilih kategori untuk melihat titik pemantauan berdasarkan tingkat risikonya.
                         </p>
                     </div>
 
@@ -393,7 +202,7 @@ function selectLocation(location) {
                             @click="selectedFilter = filter"
                             class="rounded-xl border px-5 py-2.5 text-sm font-bold transition"
                             :class="selectedFilter === filter
-                                ? 'border-[#087B59] bg-[#087B59] text-white shadow-sm'
+                                ? 'border-[#4f7767] bg-[#4f7767] text-white shadow-sm'
                                 : 'border-slate-200 bg-white text-slate-600 hover:border-emerald-400 hover:bg-emerald-50'"
                         >
                             {{ filter }}
@@ -406,21 +215,21 @@ function selectLocation(location) {
                     </div>
 
                     <!-- JUMLAH WILAYAH -->
-                    <div class="mt-6 rounded-2xl bg-[#E8F6EF] p-4">
+                    <div class="mt-6 rounded-2xl bg-[#eef5f1] p-4">
 
                         <div class="flex items-center justify-between gap-3">
                             <div>
-                                <p class="text-sm font-semibold text-[#164B40]">
+                                <p class="text-sm font-semibold text-[#46655a]">
                                     Cakupan pemantauan
                                 </p>
 
                                 <p class="mt-1 text-xs text-slate-500">
-                                    Jumlah wilayah sesuai kategori pilihan
+                                    Jumlah titik sesuai kategori pilihan
                                 </p>
                             </div>
 
-                            <p class="text-xl font-extrabold text-[#087B59]">
-                                {{ filteredLocations.length }} / 19
+                            <p class="text-xl font-extrabold text-[#4f7767]">
+                                {{ filteredLocations.length }} / {{ locations.length }}
                             </p>
                         </div>
 
@@ -431,11 +240,11 @@ function selectLocation(location) {
 
                         <div class="mb-4 flex items-center justify-between gap-2">
                             <h3 class="text-sm font-bold text-slate-700">
-                                Wilayah Risiko {{ selectedFilter }}
+                                Titik Risiko {{ selectedFilter }}
                             </h3>
 
                             <span class="text-xs font-semibold text-slate-400">
-                                {{ filteredLocations.length }} wilayah
+                                {{ filteredLocations.length }} titik
                             </span>
                         </div>
 
@@ -446,7 +255,7 @@ function selectLocation(location) {
                                 :key="location.id"
                                 @click="selectLocation(location)"
                                 class="flex items-center justify-between gap-2 rounded-xl border p-3 text-left transition"
-                                :class="selectedLocation?.id === location.id
+                                :class="activeLocation?.id === location.id
                                     ? 'border-emerald-400 bg-emerald-50'
                                     : 'border-slate-100 bg-white hover:border-emerald-300 hover:bg-emerald-50'"
                             >
@@ -474,7 +283,7 @@ function selectLocation(location) {
                             v-if="filteredLocations.length === 0"
                             class="rounded-xl bg-slate-50 p-5 text-center text-sm text-slate-400"
                         >
-                            Tidak ada wilayah pada kategori ini.
+                            Tidak ada titik pada kategori ini.
                         </p>
 
                     </div>
@@ -489,12 +298,12 @@ function selectLocation(location) {
                             Informasi Wilayah
                         </p>
 
-                        <h2 class="mt-2 text-lg font-bold text-[#164B40]">
+                        <h2 class="mt-2 text-lg font-bold text-[#46655a]">
                             Detail Wilayah
                         </h2>
                     </div>
 
-                    <div v-if="selectedLocation" class="space-y-5">
+                    <div v-if="activeLocation" class="space-y-5">
 
                         <div>
                             <p class="text-xs text-slate-400">
@@ -502,7 +311,7 @@ function selectLocation(location) {
                             </p>
 
                             <h3 class="mt-1 text-base font-bold text-slate-800">
-                                {{ selectedLocation.name }}
+                                {{ activeLocation.name }}
                             </h3>
                         </div>
 
@@ -513,19 +322,65 @@ function selectLocation(location) {
                                     Kategori
                                 </p>
                                 <p class="mt-1 text-sm font-bold text-slate-700">
-                                    {{ selectedLocation.category }}
+                                    {{ activeLocation.category }}
                                 </p>
                             </div>
 
                             <div class="rounded-xl bg-slate-50 p-3">
                                 <p class="text-xs text-slate-400">
-                                    Ibu kota
+                                    {{ activeLocation.is_property ? 'Kota' : 'Ibu kota' }}
                                 </p>
                                 <p class="mt-1 text-sm font-bold text-slate-700">
-                                    {{ selectedLocation.capital }}
+                                    {{ activeLocation.capital }}
                                 </p>
                             </div>
 
+                        </div>
+
+                        <div class="rounded-xl bg-slate-50 p-4">
+                            <div class="flex items-center justify-between gap-2">
+                                <p class="text-xs text-slate-400">
+                                    Kondisi cuaca saat ini
+                                </p>
+                                <span class="text-[10px] font-semibold uppercase tracking-wider text-emerald-700">
+                                    Open-Meteo
+                                </span>
+                            </div>
+
+                            <template v-if="activeLocation.weather?.available">
+                                <div class="mt-2 flex items-center justify-between gap-2">
+                                    <p class="text-sm font-bold text-slate-700">
+                                        {{ activeLocation.weather.icon }} {{ activeLocation.weather.condition }}
+                                    </p>
+                                    <p class="text-lg font-extrabold text-[#4f7767]">
+                                        {{ formatNumber(activeLocation.weather.temperature) }}°C
+                                    </p>
+                                </div>
+
+                                <div class="mt-3 grid grid-cols-3 gap-2 text-center">
+                                    <div class="rounded-lg bg-white p-2">
+                                        <p class="text-[10px] text-slate-400">Kelembapan</p>
+                                        <p class="mt-0.5 text-xs font-bold text-slate-700">{{ activeLocation.weather.humidity ?? '—' }}%</p>
+                                    </div>
+                                    <div class="rounded-lg bg-white p-2">
+                                        <p class="text-[10px] text-slate-400">Hujan</p>
+                                        <p class="mt-0.5 text-xs font-bold text-slate-700">{{ formatNumber(activeLocation.weather.precipitation) }} mm</p>
+                                    </div>
+                                    <div class="rounded-lg bg-white p-2">
+                                        <p class="text-[10px] text-slate-400">Angin</p>
+                                        <p class="mt-0.5 text-xs font-bold text-slate-700">{{ formatNumber(activeLocation.weather.wind_speed) }} km/j</p>
+                                    </div>
+                                </div>
+
+                                <p class="mt-3 text-[11px] text-slate-400">
+                                    Diperbarui {{ formatWeatherTime(activeLocation.weather.updated_at) }}
+                                </p>
+                            </template>
+                            <template v-else>
+                                <p class="mt-2 text-sm font-semibold text-slate-500">
+                                    Data cuaca tidak tersedia
+                                </p>
+                            </template>
                         </div>
 
                         <div class="rounded-xl bg-slate-50 p-4">
@@ -539,16 +394,16 @@ function selectLocation(location) {
                                 <span
                                     class="rounded-full px-3 py-1.5 text-xs font-bold"
                                     :class="{
-                                        'bg-red-100 text-red-700': selectedLocation.riskLevel === 'Tinggi',
-                                        'bg-amber-100 text-amber-700': selectedLocation.riskLevel === 'Sedang',
-                                        'bg-emerald-100 text-emerald-700': selectedLocation.riskLevel === 'Rendah'
+                                        'bg-red-100 text-red-700': activeLocation.riskLevel === 'Tinggi',
+                                        'bg-amber-100 text-amber-700': activeLocation.riskLevel === 'Sedang',
+                                        'bg-emerald-100 text-emerald-700': activeLocation.riskLevel === 'Rendah'
                                     }"
                                 >
-                                    {{ selectedLocation.riskLevel }}
+                                    {{ activeLocation.riskLevel }}
                                 </span>
 
                                 <span class="text-lg font-extrabold text-slate-700">
-                                    {{ selectedLocation.riskScore }}/100
+                                    {{ activeLocation.riskScore }}/100
                                 </span>
 
                             </div>
@@ -557,11 +412,11 @@ function selectLocation(location) {
                                 <div
                                     class="h-full rounded-full transition-all"
                                     :class="{
-                                        'bg-red-500': selectedLocation.riskLevel === 'Tinggi',
-                                        'bg-amber-500': selectedLocation.riskLevel === 'Sedang',
-                                        'bg-emerald-500': selectedLocation.riskLevel === 'Rendah'
+                                        'bg-red-500': activeLocation.riskLevel === 'Tinggi',
+                                        'bg-amber-500': activeLocation.riskLevel === 'Sedang',
+                                        'bg-emerald-500': activeLocation.riskLevel === 'Rendah'
                                     }"
-                                    :style="{ width: selectedLocation.riskScore + '%' }"
+                                    :style="{ width: activeLocation.riskScore + '%' }"
                                 ></div>
                             </div>
 
@@ -573,15 +428,15 @@ function selectLocation(location) {
                             </p>
 
                             <p class="mt-2 text-sm leading-6 text-slate-600">
-                                {{ selectedLocation.description }}
+                                {{ activeLocation.description }}
                             </p>
                         </div>
 
                         <div class="rounded-xl border border-amber-100 bg-amber-50 p-3">
                             <p class="text-xs leading-5 text-amber-800">
-                                Data tingkat risiko pada halaman ini masih berupa
-                                data contoh untuk tampilan aplikasi, bukan hasil
-                                penilaian risiko resmi secara real-time.
+                                Skor risiko dihitung otomatis dari data cuaca real Open-Meteo
+                                (kondisi cuaca, curah hujan, angin, kelembapan) dan peringatan
+                                aktif BMKG untuk {{ riskMapData.province || 'provinsi penginapan' }}.
                             </p>
                         </div>
 
@@ -597,10 +452,10 @@ function selectLocation(location) {
                     <span class="text-lg">ⓘ</span>
 
                     <p class="text-xs leading-6 text-slate-500">
-                        Peta menampilkan kondisi cuaca berdasarkan titik pemantauan
-                        wilayah. Informasi cuaca dapat berubah sesuai pembaruan
-                        sumber data. Kategori risiko yang ditampilkan masih
-                        menggunakan data simulasi.
+                        Data cuaca diambil langsung dari Open-Meteo dan peringatan dini BMKG
+                        mengikuti lokasi penginapan pada halaman Pengaturan. Skor risiko
+                        merupakan estimasi otomatis untuk membantu pemantauan, bukan
+                        penilaian risiko resmi.
                     </p>
                 </div>
             </div>

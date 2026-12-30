@@ -53,13 +53,7 @@ class BookingController extends Controller
         $canIssuePublicActionLink = $booking->status === 'confirmed'
             && $booking->public_action_used_at !== null
             && ! $hasPendingChangeRequest;
-        $propertySettings = PropertySetting::query()->firstOrCreate(
-            ['identifier' => 'property'],
-            [
-                'property_name' => config('app.name'),
-                'property_province' => 'Sumatera Barat',
-            ],
-        );
+        $propertySettings = PropertySetting::current();
         $publicActionUrl = null;
 
         if ($booking->public_action_used_at === null) {

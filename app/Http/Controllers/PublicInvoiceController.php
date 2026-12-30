@@ -14,13 +14,7 @@ class PublicInvoiceController extends Controller
         abort_unless($request->hasValidRelativeSignature(), 403);
 
         $booking->load(['guest:id,name,phone', 'room:id,name,price']);
-        $propertySettings = PropertySetting::query()->firstOrCreate(
-            ['identifier' => 'property'],
-            [
-                'property_name' => config('app.name'),
-                'property_province' => 'Sumatera Barat',
-            ],
-        );
+        $propertySettings = PropertySetting::current();
 
         return view('invoices.show', compact('booking', 'propertySettings'));
     }

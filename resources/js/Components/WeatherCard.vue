@@ -5,45 +5,56 @@ import { computed } from 'vue';
 const props = defineProps({
     location: {
         type: String,
-        default: 'Padang, Sumatera Barat',
+        default: '',
     },
     temperature: {
-        type: Number,
-        default: 28,
+        type: [Number, String],
+        default: null,
     },
     humidity: {
-        type: Number,
-        default: 80,
+        type: [Number, String],
+        default: null,
     },
     condition: {
         type: String,
-        default: 'Berawan',
+        default: '',
     },
     windSpeed: {
         type: String,
-        default: '12 km/jam',
+        default: '',
     },
     updatedAt: {
         type: String,
-        default: 'Baru saja',
+        default: '',
     },
 });
+
+const hasData = computed(() => props.temperature !== null && props.temperature !== '' && props.condition !== '');
+
+const displayCondition = computed(() => props.condition || 'Data cuaca tidak tersedia');
 
 const weatherIcon = computed(() => {
     const condition = props.condition.toLowerCase();
 
+    if (condition.includes('hujan petir') || condition.includes('badai')) return '⛈️';
     if (condition.includes('hujan')) return '🌧️';
+    if (condition.includes('gerimis')) return '🌦️';
     if (condition.includes('cerah')) return '☀️';
     if (condition.includes('berawan')) return '⛅';
-    if (condition.includes('badai')) return '⛈️';
+    if (condition.includes('mendung')) return '☁️';
+    if (condition.includes('kabut')) return '🌫️';
 
-    return '🌤️';
+    return '❔';
 });
 
 const weatherDescription = computed(() => {
+    if (!hasData.value) {
+        return 'Data cuaca real belum dapat diambil dari Open-Meteo untuk lokasi ini.';
+    }
+
     const condition = props.condition.toLowerCase();
 
-    if (condition.includes('hujan')) {
+    if (condition.includes('hujan') || condition.includes('gerimis')) {
         return 'Perhatikan kondisi perjalanan saat hujan.';
     }
 
@@ -51,7 +62,7 @@ const weatherDescription = computed(() => {
         return 'Cuaca cerah, tetap perhatikan kondisi lingkungan.';
     }
 
-    if (condition.includes('berawan')) {
+    if (condition.includes('berawan') || condition.includes('mendung')) {
         return 'Langit berawan, pantau perubahan cuaca.';
     }
 
@@ -86,15 +97,15 @@ const weatherDescription = computed(() => {
         </div>
 
         <!-- Main Weather -->
-        <div class="mt-6 flex items-center justify-between rounded-2xl bg-gradient-to-br from-[#E8F6EF] to-[#F5FBF7] p-5">
+        <div class="mt-6 flex items-center justify-between rounded-2xl bg-gradient-to-br from-[#eef5f1] to-[#f8fbf9] p-5">
             <div>
                 <p class="text-sm font-medium text-emerald-800">
                     Suhu saat ini
                 </p>
 
                 <div class="mt-2 flex items-start">
-                    <span class="text-5xl font-extrabold tracking-tight text-[#004D43]">
-                        {{ temperature }}
+                    <span class="text-5xl font-extrabold tracking-tight text-[#45685c]">
+                        {{ temperature ?? '—' }}
                     </span>
 
                     <span class="mt-1 text-2xl font-semibold text-emerald-700">
@@ -103,7 +114,7 @@ const weatherDescription = computed(() => {
                 </div>
 
                 <p class="mt-2 text-sm font-semibold text-emerald-800">
-                    {{ condition }}
+                    {{ displayCondition }}
                 </p>
             </div>
 
@@ -113,7 +124,7 @@ const weatherDescription = computed(() => {
                 </span>
 
                 <span class="mt-2 text-xs font-medium text-emerald-700">
-                    {{ condition }}
+                    {{ displayCondition }}
                 </span>
             </div>
         </div>
@@ -134,7 +145,7 @@ const weatherDescription = computed(() => {
                 </div>
 
                 <p class="mt-3 text-2xl font-bold text-slate-800">
-                    {{ humidity }}%
+                    {{ humidity ?? '—' }}%
                 </p>
 
                 <p class="mt-1 text-[11px] text-slate-400">
@@ -155,7 +166,7 @@ const weatherDescription = computed(() => {
                 </div>
 
                 <p class="mt-3 text-2xl font-bold text-slate-800">
-                    {{ windSpeed }}
+                    {{ windSpeed || '—' }}
                 </p>
 
                 <p class="mt-1 text-[11px] text-slate-400">
@@ -183,11 +194,11 @@ const weatherDescription = computed(() => {
         <!-- Footer -->
         <div class="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
             <span class="text-xs text-slate-400">
-                Data cuaca simulasi
+                Sumber: Open-Meteo
             </span>
 
             <span class="text-xs text-emerald-700">
-                {{ updatedAt }}
+                {{ updatedAt || '—' }}
             </span>
         </div>
 

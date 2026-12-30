@@ -34,13 +34,7 @@ class BookingChangeRequestController extends Controller
 
         if ($bookingChangeRequest->action_type === 'reschedule') {
             $bmkgStatus = $monitor->refresh();
-            $propertySettings = PropertySetting::query()->firstOrCreate(
-                ['identifier' => 'property'],
-                [
-                    'property_name' => config('app.name'),
-                    'property_province' => 'Sumatera Barat',
-                ],
-            );
+            $propertySettings = PropertySetting::current();
         }
 
         DB::transaction(function () use ($bookingChangeRequest, $bmkgStatus, $propertySettings): void {

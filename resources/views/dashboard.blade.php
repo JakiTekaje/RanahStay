@@ -16,6 +16,7 @@
         'bookings' => route('bookings.index', [], false),
         'aiAgent' => route('ai-risk.index', [], false),
         'home' => route('home', [], false),
+        'aiRiskCenter' => route('ai-risk-center', [], false),
         'riskMap' => route('risk-map', [], false),
         'rooms' => route('rooms.index', [], false),
         'guests' => route('guests.index', [], false),

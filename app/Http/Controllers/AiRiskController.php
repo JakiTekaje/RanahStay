@@ -19,6 +19,14 @@ class AiRiskController extends Controller
         ]);
     }
 
+    public function riskMap(LiveRiskDataService $riskData): View
+    {
+        return view('welcome', [
+            'page' => 'risk-map',
+            'riskMapData' => $riskData->mapSnapshot(),
+        ]);
+    }
+
     public function index(
         Request $request,
         BmkgWeatherAlertMonitor $monitor,

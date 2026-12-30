@@ -71,6 +71,7 @@ class SettingsControllerTest extends TestCase
         $response = $this->actingAs(User::factory()->create())
             ->put(route('settings.property.update'), [
                 'property_name' => 'RanahStay Bandung',
+                'property_city' => 'Padang',
                 'property_province' => 'Sumatera Barat',
                 'address' => 'Jalan Melati 10, Bandung',
                 'contact_email' => 'kontak@ranahstay.example',
@@ -87,6 +88,8 @@ class SettingsControllerTest extends TestCase
         $this->assertDatabaseHas('property_settings', [
             'identifier' => 'property',
             'property_name' => 'RanahStay Bandung',
+            'property_city' => 'Padang',
+            'property_province' => 'Sumatera Barat',
             'address' => 'Jalan Melati 10, Bandung',
             'contact_email' => 'kontak@ranahstay.example',
             'contact_phone' => '081234567890',
@@ -98,6 +101,75 @@ class SettingsControllerTest extends TestCase
             ->assertSee('RanahStay Bandung')
             ->assertSee('Jalan Melati 10, Bandung');
         $this->assertSame(1, PropertySetting::query()->count());
+    }
+
+    public function test_changing_city_geocodes_new_coordinates_automatically(): void
+    {
+        $this->fakeBmkgFeed();
+        Http::fake([
+            'geocoding-api.open-meteo.com/v1/search*' => Http::response([
+                'results' => [
+                    [
+                        'name' => 'Jakarta',
+                        'latitude' => -6.2088,
+                        'longitude' => 106.8456,
+                        'timezone' => 'Asia/Jakarta',
+                        'admin1' => 'Daerah Khusus Ibukota Jakarta',
+                        'country_code' => 'ID',
+                    ],
+                ],
+            ], 200),
+        ]);
+
+        $response = $this->actingAs(User::factory()->create())
+            ->put(route('settings.property.update'), [
+                'property_name' => 'RanahStay Jakarta',
+                'property_city' => 'Jakarta',
+                'property_province' => 'DKI Jakarta',
+                'address' => 'Jalan Sudirman 1, Jakarta',
+                'user_cancellation_refund_percent' => 50,
+                'disaster_refund_percent' => 80,
+                'max_reschedule_shift_days' => 30,
+                'public_action_link_hours' => 72,
+                'property_access_reopened' => 1,
+            ]);
+
+        $response->assertSessionHas('success', 'Informasi penginapan berhasil diperbarui.');
+        $this->assertDatabaseHas('property_settings', [
+            'identifier' => 'property',
+            'property_city' => 'Jakarta',
+            'property_province' => 'DKI Jakarta',
+        ]);
+
+        $setting = PropertySetting::query()->where('identifier', 'property')->firstOrFail();
+        $this->assertSame(-6.2088, $setting->property_latitude);
+        $this->assertSame(106.8456, $setting->property_longitude);
+    }
+
+    public function test_property_update_uses_manual_coordinates_when_provided(): void
+    {
+        $this->fakeBmkgFeed();
+
+        $response = $this->actingAs(User::factory()->create())
+            ->put(route('settings.property.update'), [
+                'property_name' => 'RanahStay Bandung',
+                'property_city' => 'Bandung',
+                'property_province' => 'Jawa Barat',
+                'property_latitude' => -6.9175,
+                'property_longitude' => 107.6191,
+                'user_cancellation_refund_percent' => 50,
+                'disaster_refund_percent' => 80,
+                'max_reschedule_shift_days' => 30,
+                'public_action_link_hours' => 72,
+                'property_access_reopened' => 1,
+            ]);
+
+        $response->assertSessionHas('success', 'Informasi penginapan berhasil diperbarui.');
+
+        $setting = PropertySetting::query()->where('identifier', 'property')->firstOrFail();
+        $this->assertSame('Bandung', $setting->property_city);
+        $this->assertSame(-6.9175, $setting->property_latitude);
+        $this->assertSame(107.6191, $setting->property_longitude);
     }
 
     public function test_user_can_change_password_after_entering_the_current_password(): void

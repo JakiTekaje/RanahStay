@@ -1,10 +1,8 @@
-
 <script setup>
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 
 import AppLayout from '../Layouts/AppLayout.vue';
 import routes from '../routes.js';
-import { aiRiskData } from '../ai-risk-data.js';
 import AIRiskIntelligence from '../Components/AIRiskIntelligence.vue';
 import AIRecommendation from '../Components/AIRecommendation.vue';
 import WeatherCard from '../Components/WeatherCard.vue';
@@ -12,8 +10,54 @@ import WarningAlert from '../Components/WarningAlert.vue';
 import QuickAction from '../Components/QuickAction.vue';
 import NotificationPanel from '../Components/NotificationPanel.vue';
 
-const location = aiRiskData.location;
-const recommendations = aiRiskData.recommendations;
+const props = defineProps({
+    riskData: {
+        type: Object,
+        required: true,
+    },
+});
+
+const location = computed(() => props.riskData.location ?? '-');
+const risk = computed(() => props.riskData.risk ?? {});
+const weather = computed(() => props.riskData.weather ?? {});
+const warning = computed(() => props.riskData.warning ?? {});
+const recommendations = computed(() => props.riskData.recommendations ?? []);
+
+const notifications = ref(
+    (props.riskData.notifications ?? []).map((notification) => ({ ...notification }))
+);
+
+const lastUpdated = computed(() => formatTime(risk.value.last_updated ?? props.riskData.checked_at));
+
+const weatherUpdatedAt = computed(() => formatTime(weather.value.updated_at ?? risk.value.last_updated ?? props.riskData.checked_at));
+
+const windSpeed = computed(() => {
+    if (weather.value.wind_speed === null || weather.value.wind_speed === undefined) {
+        return '';
+    }
+
+    return `${Number(weather.value.wind_speed).toLocaleString('id-ID', { maximumFractionDigits: 1 })} km/jam`;
+});
+
+function formatTime(value) {
+    if (!value) {
+        return '-';
+    }
+
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) {
+        return value;
+    }
+
+    return new Intl.DateTimeFormat('id-ID', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+    }).format(date);
+}
 
 // Data akses cepat
 const actions = ref([
@@ -44,34 +88,6 @@ const actions = ref([
         description: 'Periksa informasi peringatan lingkungan.',
         icon: '🚨',
         color: 'bg-red-50 text-red-700',
-    },
-]);
-
-// Data notifikasi
-const notifications = ref([
-    {
-        id: 1,
-        title: 'Peringatan Cuaca',
-        message: 'Waspadai perubahan cuaca di sekitar lokasi pemantauan.',
-        time: '5 menit lalu',
-        type: 'warning',
-        unread: true,
-    },
-    {
-        id: 2,
-        title: 'Analisis AI Diperbarui',
-        message: 'Informasi analisis risiko telah diperbarui.',
-        time: '15 menit lalu',
-        type: 'success',
-        unread: true,
-    },
-    {
-        id: 3,
-        title: 'Informasi Pemantauan',
-        message: 'Data kondisi lingkungan berhasil diperbarui.',
-        time: '30 menit lalu',
-        type: 'info',
-        unread: false,
     },
 ]);
 
@@ -108,11 +124,13 @@ function handleNotification(notification) {
         selected.unread = false;
     }
 }
+
+const currentYear = new Date().getFullYear();
 </script>
 
 <template>
     <AppLayout>
-        <main class="min-h-screen bg-[#F8FAF8] px-4 py-6 sm:px-6 lg:px-8">
+        <main class="min-h-screen bg-[#f7f9f8] px-4 py-6 sm:px-6 lg:px-8">
 
             <div class="mx-auto max-w-7xl">
 
@@ -124,12 +142,12 @@ function handleNotification(notification) {
                                 RanahStay Intelligence System
                             </p>
 
-                            <h1 class="mt-2 text-2xl font-extrabold text-[#004D43] sm:text-3xl">
+                            <h1 class="mt-2 text-2xl font-extrabold text-[#45685c] sm:text-3xl">
                                 AI Risk Center
                             </h1>
 
                             <p class="mt-2 text-sm text-slate-500">
-                                Pusat informasi dan pemantauan risiko lingkungan.
+                                Pusat informasi dan pemantauan risiko lingkungan penginapan.
                             </p>
                         </div>
 
@@ -152,20 +170,22 @@ function handleNotification(notification) {
                 <!-- Main Risk Intelligence -->
                 <section id="ai-section" class="mb-6">
                     <AIRiskIntelligence
-                        :risk-score="aiRiskData.risk.score"
-                        :risk-level="aiRiskData.risk.level"
+                        :risk-score="risk.score"
+                        :risk-level="risk.level ?? '-'"
+                        :alert-count="risk.alert_count ?? 0"
+                        :source-available="Boolean(risk.source_available)"
                         :location="location"
-                        :description="aiRiskData.risk.description"
-                        :last-updated="aiRiskData.risk.lastUpdated"
+                        :description="risk.description"
+                        :last-updated="lastUpdated"
                     />
                 </section>
 
                 <!-- Warning Alert -->
                 <section id="warning-section" class="mb-6">
                     <WarningAlert
-                        :title="aiRiskData.warning.title"
-                        :message="aiRiskData.warning.message"
-                        :level="aiRiskData.warning.level"
+                        :title="warning.title"
+                        :message="warning.message"
+                        :level="warning.level"
                     />
                 </section>
 
@@ -175,11 +195,11 @@ function handleNotification(notification) {
                     <div id="weather-section">
                         <WeatherCard
                             :location="location"
-                            :temperature="aiRiskData.weather.temperature"
-                            :humidity="aiRiskData.weather.humidity"
-                            :condition="aiRiskData.weather.condition"
-                            :wind-speed="aiRiskData.weather.windSpeed"
-                            :updated-at="aiRiskData.risk.lastUpdated"
+                            :temperature="weather.temperature"
+                            :humidity="weather.humidity"
+                            :condition="weather.condition ?? ''"
+                            :wind-speed="windSpeed"
+                            :updated-at="weatherUpdatedAt"
                         />
                     </div>
 
@@ -210,11 +230,11 @@ function handleNotification(notification) {
                 <!-- Footer -->
                 <footer class="border-t border-emerald-100 py-6 text-center">
                     <p class="text-xs text-slate-400">
-                        © 2026 RanahStay — Sistem Informasi Pemantauan Risiko.
+                        © {{ currentYear }} RanahStay — Sistem Informasi Pemantauan Risiko.
                     </p>
 
                     <p class="mt-1 text-[11px] text-slate-400">
-                        Informasi yang ditampilkan masih menggunakan data simulasi.
+                        Data cuaca real dari Open-Meteo dan peringatan dini BMKG mengikuti lokasi penginapan di Pengaturan.
                     </p>
                 </footer>
 

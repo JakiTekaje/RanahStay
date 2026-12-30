@@ -8,7 +8,7 @@
 </head>
 <body class="flex min-h-screen items-center justify-center bg-slate-50 px-4 text-slate-800">
     <main class="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-        <a href="{{ route('home') }}" class="text-sm font-medium text-emerald-700 hover:text-emerald-800">← Halaman utama</a>
+        <a href="{{ route('ai-risk-center') }}" class="text-sm font-medium text-emerald-700 hover:text-emerald-800">Lihat AI Risk Center →</a>
         <h1 class="mt-6 text-2xl font-bold">Masuk ke RanahStay</h1>
         <p class="mt-2 text-sm text-slate-500">Masuk untuk mengelola booking, kamar, dan tamu.</p>
 

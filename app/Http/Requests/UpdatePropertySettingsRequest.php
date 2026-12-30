@@ -23,7 +23,10 @@ class UpdatePropertySettingsRequest extends FormRequest
     {
         return [
             'property_name' => ['required', 'string', 'max:255'],
+            'property_city' => ['required', 'string', 'max:100'],
             'property_province' => ['required', 'string', 'max:100'],
+            'property_latitude' => ['nullable', 'numeric', 'between:-90,90', 'required_with:property_longitude'],
+            'property_longitude' => ['nullable', 'numeric', 'between:-180,180', 'required_with:property_latitude'],
             'address' => ['nullable', 'string', 'max:5000'],
             'contact_email' => ['nullable', 'email', 'max:255'],
             'contact_phone' => ['nullable', 'string', 'max:30'],

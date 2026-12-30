@@ -15,17 +15,11 @@ use App\Http\Controllers\RoomController;
 use App\Http\Controllers\SettingsController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome', [
-        'page' => 'ai-risk-center',
-    ]);
-})->name('home');
+Route::get('/', fn () => redirect()->route('dashboard'))->name('home');
 
-Route::get('/risk-map', function () {
-    return view('welcome', [
-        'page' => 'risk-map',
-    ]);
-})->name('risk-map');
+Route::get('/ai-risk-center', [AiRiskController::class, 'publicCenter'])->name('ai-risk-center');
+
+Route::get('/risk-map', [AiRiskController::class, 'riskMap'])->name('risk-map');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');

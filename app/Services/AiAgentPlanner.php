@@ -545,7 +545,10 @@ PROMPT;
                 'type' => 'function',
                 'function' => [
                     'name' => 'check_weather_and_alerts',
-                    'description' => 'Mengecek peringatan cuaca aktif BMKG, prakiraan cuaca Padang hari ini & besok, serta status konfirmasi mode bencana.',
+                    'description' => sprintf(
+                        'Mengecek peringatan cuaca aktif BMKG, kondisi cuaca terkini dan prakiraan besok di %s, serta status konfirmasi mode bencana.',
+                        $this->propertySettings()->resolvedLocation()['label'],
+                    ),
                     'parameters' => [
                         'type' => 'object',
                         'properties' => (object) [],
@@ -722,7 +725,8 @@ PROMPT;
         $snapshot = $this->riskDataService->snapshot();
         $alertCount = count($snapshot['alerts']);
         $bmkgAvailable = $snapshot['bmkg_status'] === 'available';
-        $tomorrow = $snapshot['weather']['tomorrow'] ?? null;
+        $weather = $snapshot['weather'];
+        $tomorrow = $weather['tomorrow'] ?? null;
         $heavyRainRisk = $this->heavyRainRisk($this->propertySettings());
 
         $parts = [];
@@ -735,6 +739,19 @@ PROMPT;
                 : 'Mode bencana BELUM dikonfirmasi operator.';
         } else {
             $parts[] = sprintf('Tidak ada peringatan BMKG aktif di %s.', $snapshot['property_province']);
+        }
+
+        if ($weather['available']) {
+            $parts[] = sprintf(
+                'Cuaca terkini di %s: %s, suhu %s°C, kelembapan %d%%, angin %s km/jam.',
+                $snapshot['location'],
+                $weather['condition'],
+                number_format((float) $weather['temperature'], 1, ',', '.'),
+                (int) $weather['humidity'],
+                number_format((float) $weather['wind_speed'], 1, ',', '.'),
+            );
+        } else {
+            $parts[] = sprintf('Data cuaca terkini di %s belum tersedia.', $snapshot['location']);
         }
 
         if (is_array($tomorrow)) {
@@ -764,6 +781,7 @@ PROMPT;
             : 'completed';
 
         $compactResult = [
+            'location' => $snapshot['location'],
             'province' => $snapshot['property_province'],
             'bmkg_status' => $snapshot['bmkg_status'],
             'alert_count' => $alertCount,
@@ -775,6 +793,16 @@ PROMPT;
                 array_slice($snapshot['alerts'], 0, 3),
             ),
             'disaster_mode_active' => $snapshot['disaster_mode_active'],
+            'weather' => $weather['available']
+                ? [
+                    'condition' => $weather['condition'],
+                    'temperature' => $weather['temperature'],
+                    'humidity' => $weather['humidity'],
+                    'wind_speed' => $weather['wind_speed'],
+                    'precipitation' => $weather['precipitation'],
+                ]
+                : null,
+            'risk' => $snapshot['risk'],
             'tomorrow' => $tomorrow,
             'heavy_rain_risk' => $heavyRainRisk,
         ];
@@ -785,10 +813,12 @@ PROMPT;
             implode(' ', $parts),
             $status,
             [
+                'location' => $snapshot['location'],
                 'bmkg_status' => $snapshot['bmkg_status'],
                 'alert_count' => $alertCount,
                 'alerts' => array_map(fn (array $a): string => $a['title'], $snapshot['alerts']),
                 'disaster_mode_active' => $snapshot['disaster_mode_active'],
+                'weather' => $compactResult['weather'],
                 'tomorrow' => $tomorrow,
                 'heavy_rain_risk' => $heavyRainRisk,
             ],
@@ -1742,13 +1772,7 @@ PROMPT;
 
     private function propertySettings(): PropertySetting
     {
-        return PropertySetting::query()->firstOrCreate(
-            ['identifier' => 'property'],
-            [
-                'property_name' => config('app.name'),
-                'property_province' => 'Sumatera Barat',
-            ],
-        );
+        return PropertySetting::current();
     }
 
     private function normalizeDate(mixed $value, string $fallback): string

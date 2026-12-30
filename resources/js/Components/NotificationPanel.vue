@@ -5,32 +5,7 @@ import { computed } from 'vue';
 const props = defineProps({
     notifications: {
         type: Array,
-        default: () => [
-            {
-                id: 1,
-                title: 'Peringatan Cuaca',
-                message: 'Terdapat potensi perubahan cuaca di sekitar lokasi pemantauan.',
-                time: '5 menit lalu',
-                type: 'warning',
-                unread: true,
-            },
-            {
-                id: 2,
-                title: 'Analisis AI Diperbarui',
-                message: 'Sistem telah memperbarui hasil analisis tingkat risiko.',
-                time: '15 menit lalu',
-                type: 'success',
-                unread: true,
-            },
-            {
-                id: 3,
-                title: 'Informasi Pemantauan',
-                message: 'Data kondisi lingkungan berhasil diperbarui.',
-                time: '30 menit lalu',
-                type: 'info',
-                unread: false,
-            },
-        ],
+        default: () => [],
     },
 });
 
@@ -178,7 +153,7 @@ function selectNotification(notification) {
         <!-- Footer -->
         <div class="mt-5 border-t border-slate-100 pt-4">
             <p class="text-center text-xs text-slate-400">
-                Sistem informasi dan pemantauan RanahStay
+                Sumber: Open-Meteo dan BMKG
             </p>
         </div>
 

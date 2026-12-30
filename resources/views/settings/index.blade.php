@@ -48,10 +48,37 @@
                 </div>
 
                 <div>
-                    <label for="property_province" class="mb-1 block text-sm font-medium">Provinsi untuk peringatan BMKG</label>
+                    <label for="property_city" class="mb-1 block text-sm font-medium">Kota/Kabupaten</label>
+                    <input id="property_city" name="property_city" type="text" value="{{ old('property_city', $propertySettings->property_city ?? $resolvedLocation['city']) }}" required maxlength="100" class="w-full rounded-lg border border-slate-300 px-3 py-2">
+                    @error('property_city') <p class="mt-1 text-sm text-red-700">{{ $message }}</p> @enderror
+                    <p class="mt-1 text-xs text-slate-500">Dipakai untuk peta cuaca real, skor risiko, rekomendasi AI, dan notifikasi.</p>
+                </div>
+
+                <div>
+                    <label for="property_province" class="mb-1 block text-sm font-medium">Provinsi</label>
                     <input id="property_province" name="property_province" type="text" value="{{ old('property_province', $propertySettings->property_province) }}" required maxlength="100" class="w-full rounded-lg border border-slate-300 px-3 py-2">
                     @error('property_province') <p class="mt-1 text-sm text-red-700">{{ $message }}</p> @enderror
-                    <p class="mt-1 text-xs text-slate-500">Pencocokan saat ini menggunakan peringatan tingkat provinsi. Koordinat belum dipakai.</p>
+                    <p class="mt-1 text-xs text-slate-500">Dipakai untuk pencocokan peringatan dini cuaca BMKG tingkat provinsi.</p>
+                </div>
+
+                <div class="rounded-lg border border-slate-200 bg-slate-50 p-4">
+                    <p class="text-sm font-medium">Lokasi aktif saat ini</p>
+                    <p class="mt-1 text-sm text-slate-600">{{ $resolvedLocation['label'] }} · {{ number_format($resolvedLocation['latitude'], 4, '.', '') }}, {{ number_format($resolvedLocation['longitude'], 4, '.', '') }}</p>
+                    <p class="mt-1 text-xs text-slate-500">Saat Kota/Kabupaten atau Provinsi diubah, koordinat dihitung otomatis lewat Open-Meteo Geocoding.</p>
+
+                    <div class="mt-4 grid gap-4 sm:grid-cols-2">
+                        <div>
+                            <label for="property_latitude" class="mb-1 block text-sm font-medium">Latitude (opsional)</label>
+                            <input id="property_latitude" name="property_latitude" type="number" step="0.0000001" min="-90" max="90" value="{{ old('property_latitude') }}" placeholder="{{ $resolvedLocation['latitude'] }}" class="w-full rounded-lg border border-slate-300 px-3 py-2">
+                            @error('property_latitude') <p class="mt-1 text-sm text-red-700">{{ $message }}</p> @enderror
+                        </div>
+                        <div>
+                            <label for="property_longitude" class="mb-1 block text-sm font-medium">Longitude (opsional)</label>
+                            <input id="property_longitude" name="property_longitude" type="number" step="0.0000001" min="-180" max="180" value="{{ old('property_longitude') }}" placeholder="{{ $resolvedLocation['longitude'] }}" class="w-full rounded-lg border border-slate-300 px-3 py-2">
+                            @error('property_longitude') <p class="mt-1 text-sm text-red-700">{{ $message }}</p> @enderror
+                        </div>
+                    </div>
+                    <p class="mt-2 text-xs text-slate-500">Kosongkan keduanya agar koordinat mengikuti geocoding otomatis dari kota dan provinsi.</p>
                 </div>
 
                 <div>

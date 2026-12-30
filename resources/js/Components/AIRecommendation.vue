@@ -4,29 +4,7 @@ import { computed } from 'vue';
 const props = defineProps({
     recommendations: {
         type: Array,
-        default: () => [
-            {
-                id: 1,
-                title: 'Pantau Kondisi Cuaca',
-                description: 'Periksa perkembangan cuaca sebelum melakukan perjalanan.',
-                category: 'Cuaca',
-                priority: 'Tinggi',
-            },
-            {
-                id: 2,
-                title: 'Periksa Jalur Perjalanan',
-                description: 'Pastikan jalur perjalanan tidak melewati wilayah rawan bencana.',
-                category: 'Perjalanan',
-                priority: 'Sedang',
-            },
-            {
-                id: 3,
-                title: 'Siapkan Informasi Darurat',
-                description: 'Simpan informasi kontak dan layanan darurat setempat.',
-                category: 'Keselamatan',
-                priority: 'Sedang',
-            },
-        ],
+        default: () => [],
     },
 });
 
@@ -76,7 +54,7 @@ const totalRecommendations = computed(() => {
                 </div>
 
                 <p class="mt-2 text-sm text-slate-500">
-                    Rekomendasi cerdas untuk membantu pengelolaan homestay.
+                    Rekomendasi cerdas untuk membantu pengelolaan penginapan.
                 </p>
             </div>
 
@@ -164,7 +142,7 @@ const totalRecommendations = computed(() => {
         <!-- Footer -->
         <div class="mt-5 border-t border-slate-100 pt-4">
             <p class="text-center text-xs text-slate-400">
-                ✨ Rekomendasi menggunakan data simulasi.
+                ✨ Rekomendasi disusun otomatis dari data cuaca real Open-Meteo dan peringatan BMKG.
             </p>
         </div>
 

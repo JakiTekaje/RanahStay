@@ -21,6 +21,7 @@
         'bookings' => route('bookings.index', [], false),
         'aiAgent' => route('ai-risk.index', [], false),
         'home' => route('home', [], false),
+        'aiRiskCenter' => route('ai-risk-center', [], false),
         'riskMap' => route('risk-map', [], false),
         'rooms' => route('rooms.index', [], false),
         'guests' => route('guests.index', [], false),
@@ -29,5 +30,15 @@
         'settings' => route('settings.index', [], false),
         'logout' => route('logout', [], false),
     ]) !!}</script>
+    @isset($riskData)
+        <script id="ai-risk-center-data" type="application/json">{!! Illuminate\Support\Js::encode([
+            'riskData' => $riskData,
+        ]) !!}</script>
+    @endisset
+    @isset($riskMapData)
+        <script id="risk-map-data" type="application/json">{!! Illuminate\Support\Js::encode([
+            'riskMapData' => $riskMapData,
+        ]) !!}</script>
+    @endisset
 </body>
 </html>
