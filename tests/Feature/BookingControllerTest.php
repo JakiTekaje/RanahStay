@@ -13,7 +13,16 @@ class BookingControllerTest extends TestCase
 {
     use LazilyRefreshDatabase;
 
-    public function test_booking_pages_render_and_store_a_booking_with_the_calculated_total(): void
+    public function test_management_pages_keep_the_sidebar_around_section_content(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->get(route('rooms.create'))
+            ->assertOk()
+            ->assertSee('aria-label="Navigasi utama"', false)
+            ->assertSee('Tambah kamar');
+    }
+
+    public function test_booking_pages_render_and_store_a_confirmed_booking_with_the_calculated_total(): void
     {
         $user = User::factory()->create();
         $guest = Guest::query()->create([
@@ -29,14 +38,17 @@ class BookingControllerTest extends TestCase
 
         $this->actingAs($user);
         $this->get(route('bookings.index'))->assertOk()->assertSee('Tambah booking');
-        $this->get(route('bookings.create'))->assertOk()->assertSee('Check-in');
+        $this->get(route('bookings.create'))
+            ->assertOk()
+            ->assertSee('Check-in')
+            ->assertSee('Booking baru akan berstatus Dikonfirmasi');
 
         $response = $this->post(route('bookings.store'), [
             'guest_id' => $guest->id,
             'room_id' => $room->id,
             'check_in' => '2027-01-10',
             'check_out' => '2027-01-12',
-            'status' => 'confirmed',
+            'status' => 'cancelled',
         ]);
 
         $booking = Booking::query()->firstOrFail();
@@ -46,6 +58,7 @@ class BookingControllerTest extends TestCase
             'guest_id' => $guest->id,
             'room_id' => $room->id,
             'total' => 700000,
+            'status' => 'confirmed',
         ]);
 
         $this->get(route('bookings.show', $booking))->assertOk()->assertSee($booking->code);

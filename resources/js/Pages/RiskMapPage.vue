@@ -1,6 +1,7 @@
 
 <script setup>
 import { ref, computed } from 'vue';
+import AppLayout from '../Layouts/AppLayout.vue';
 import RiskMap from '../Components/RiskMap.vue';
 
 // ========================================
@@ -266,7 +267,7 @@ function selectLocation(location) {
 </script>
 
 <template>
-    <div class="min-h-screen bg-[#F8FAF8] px-4 py-8 sm:px-6 lg:px-8">
+    <AppLayout><div class="min-h-screen bg-[#F8FAF8] px-4 py-8 sm:px-6 lg:px-8">
 
         <div class="mx-auto max-w-7xl space-y-7">
 
@@ -606,5 +607,5 @@ function selectLocation(location) {
 
         </div>
 
-    </div>
+    </div></AppLayout>
 </template>

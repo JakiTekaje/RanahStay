@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Permintaan tersimpan · RanahStay</title>
-    @vite('resources/css/app.css')
+    @vite(['resources/css/app.css', 'resources/js/ui-effects.js'])
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-800">
     <main class="mx-auto max-w-xl px-4 py-12">

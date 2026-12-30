@@ -15,15 +15,15 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return view('welcome', [
-        'page' => 'ai-risk-center'
+        'page' => 'ai-risk-center',
     ]);
-});
+})->name('home');
 
 Route::get('/risk-map', function () {
     return view('welcome', [
-        'page' => 'risk-map'
+        'page' => 'risk-map',
     ]);
-});
+})->name('risk-map');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');
@@ -34,7 +34,7 @@ Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])
     ->middleware('auth')
     ->name('logout');
 
-Route::middleware(['signed', 'throttle:10,1'])->group(function () {
+Route::middleware(['signed:relative', 'throttle:10,1'])->group(function () {
     Route::get('/booking-actions/{booking}', [PublicBookingActionController::class, 'show'])
         ->name('public.booking-actions.show');
     Route::post('/booking-actions/{booking}', [PublicBookingActionController::class, 'store'])
@@ -50,6 +50,8 @@ Route::middleware('auth')->group(function () {
     Route::put('/settings/property', [SettingsController::class, 'updateProperty'])->name('settings.property.update');
     Route::put('/settings/password', [SettingsController::class, 'updatePassword'])->name('settings.password.update');
 
+    Route::post('/bookings/{booking}/public-action-link', [BookingController::class, 'issuePublicActionLink'])
+        ->name('bookings.public-action-link');
     Route::resource('bookings', BookingController::class);
     Route::resource('rooms', RoomController::class);
     Route::resource('guests', GuestController::class);

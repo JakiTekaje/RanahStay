@@ -1,4 +1,5 @@
 import './bootstrap.js';
+import './ui-effects.js';
 import '../css/app.css';
 import { createApp } from 'vue';
 

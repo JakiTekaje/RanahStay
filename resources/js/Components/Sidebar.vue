@@ -1,142 +1,111 @@
 <script setup>
+import routes from '../routes.js'
+
+const appElement = document.getElementById('app')
+const isAuthenticated = appElement?.dataset.authenticated === 'true'
+const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? ''
+
 const menuItems = [
     {
         name: 'Dashboard',
         icon: '⌂',
-        link: '/dashboard',
+        link: routes.dashboard,
     },
     {
         name: 'Booking',
         icon: '▤',
-        link: '/bookings',
+        link: routes.bookings,
     },
     {
         name: 'AI Risk Intelligence',
         icon: '✦',
-        link: '/ai-risk',
+        link: routes.home,
+    },
+    {
+        name: 'Peta Risiko',
+        icon: '⌖',
+        link: routes.riskMap,
     },
     {
         name: 'Kamar & Ketersediaan',
         icon: '◉',
-        link: '/rooms',
+        link: routes.rooms,
     },
     {
         name: 'Tamu',
         icon: '♙',
-        link: '/guests',
+        link: routes.guests,
     },
     {
         name: 'Laporan',
         icon: '▥',
-        link: '/reports',
+        link: routes.reports,
+    },
+    {
+        name: 'Permintaan Tamu',
+        icon: '⌁',
+        link: routes.bookingChangeRequests,
+    },
+    {
+        name: 'Pengaturan',
+        icon: '⚙',
+        link: routes.settings,
     },
 ]
 
-const isActive = (link) => {
-    return link !== undefined
-        && (window.location.pathname === link || window.location.pathname.startsWith(`${link}/`))
+function isActive(link) {
+    const currentPath = window.location.pathname.replace(/\/+$/, '') || '/'
+    const normalizedLink = link.replace(/\/+$/, '') || '/'
+
+    return normalizedLink === '/'
+        ? currentPath === '/'
+        : currentPath === normalizedLink || currentPath.startsWith(`${normalizedLink}/`)
 }
 </script>
 
 <template>
-    <aside
-        class="w-64 min-h-screen shrink-0 bg-emerald-900 px-4 py-6 text-white flex flex-col"
-    >
+    <aside class="sticky top-0 flex h-screen w-16 shrink-0 flex-col overflow-y-auto bg-emerald-950 px-2 py-4 text-white shadow-xl shadow-emerald-950/10 md:w-64 md:px-4 md:py-6">
+        <a :href="routes.dashboard" title="RanahStay" class="mb-6 flex items-center justify-center gap-3 border-b border-emerald-800 px-2 pb-6 md:justify-start">
+            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-700 text-xl font-bold text-amber-300">⌂</span>
+            <span class="hidden md:block">
+                <span class="block text-lg font-bold">RanahStay</span>
+                <span class="block text-xs text-emerald-100">Intelligent Hospitality</span>
+            </span>
+        </a>
 
-        <!-- Logo -->
-        <div class="border-b border-emerald-800 px-2 pb-6">
-            <div class="flex items-center gap-3">
-                <div
-                    class="w-10 h-10 rounded-xl bg-emerald-700 flex items-center justify-center text-amber-300 font-bold text-xl"
-                >
-                    ⌂
-                </div>
-
-                <div>
-                    <h1 class="text-lg font-bold text-white">
-                        RanahStay
-                    </h1>
-
-                    <p class="text-xs text-emerald-100">
-                        Intelligent Hospitality
-                    </p>
-                </div>
-            </div>
-        </div>
-
-        <!-- Navigation -->
-        <nav class="flex-1 px-4 py-6">
-
-            <p
-                class="text-xs font-semibold text-emerald-200 uppercase tracking-wider mb-4 px-3"
-            >
-                Menu Utama
-            </p>
-
-            <div class="space-y-2">
-
-                <template v-for="item in menuItems" :key="item.name">
-                    <a
-                        v-if="item.link"
-                        :href="item.link"
-                        :aria-current="isActive(item.link) ? 'page' : undefined"
-                        class="flex items-center gap-3 px-4 py-3 rounded-xl transition"
-                        :class="isActive(item.link)
-                            ? 'bg-emerald-700 text-white shadow-md shadow-emerald-950/20'
-                            : 'text-emerald-100 hover:bg-emerald-800'"
-                    >
-                        <span class="text-xl w-6 text-center">{{ item.icon }}</span>
-                        <span class="font-medium text-sm">{{ item.name }}</span>
-                    </a>
-
-                    <span
-                        v-else
-                        aria-disabled="true"
-                        title="Fitur belum tersedia"
-                        class="flex items-center gap-3 px-4 py-3 rounded-xl text-emerald-100/60 cursor-not-allowed"
-                    >
-                        <span class="text-xl w-6 text-center">{{ item.icon }}</span>
-                        <span class="font-medium text-sm">{{ item.name }}</span>
-                    </span>
-                </template>
-
-            </div>
-
-            <p
-                class="text-xs font-semibold text-emerald-200 uppercase tracking-wider mt-8 mb-4 px-3"
-            >
-                Pengaturan
-            </p>
+        <nav aria-label="Navigasi utama" class="flex-1 space-y-2">
+            <p class="hidden px-3 pb-2 text-xs font-semibold uppercase tracking-wider text-emerald-200 md:block">Menu Utama</p>
 
             <a
-                href="/settings"
-                :aria-current="isActive('/settings') ? 'page' : undefined"
-                class="flex items-center gap-3 px-4 py-3 rounded-xl transition"
-                :class="isActive('/settings')
+                v-for="item in menuItems"
+                :key="item.name"
+                :href="item.link"
+                :title="item.name"
+                :aria-current="isActive(item.link) ? 'page' : undefined"
+                class="flex items-center justify-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition md:justify-start"
+                :class="isActive(item.link)
                     ? 'bg-emerald-700 text-white shadow-md shadow-emerald-950/20'
                     : 'text-emerald-100 hover:bg-emerald-800'"
             >
-                <span class="text-xl w-6 text-center">⚙</span>
-
-                <span class="font-medium text-sm">
-                    Pengaturan
-                </span>
+                <span class="w-6 text-center text-xl">{{ item.icon }}</span>
+                <span class="hidden md:inline">{{ item.name }}</span>
             </a>
-
         </nav>
 
-        <!-- Sidebar Footer -->
-        <div class="mt-auto border-t border-emerald-800 pt-4">
-            <div class="rounded-xl bg-emerald-800 p-4">
-                <p class="text-sm font-semibold text-emerald-50">
-                    RanahStay
-                </p>
+        <form v-if="isAuthenticated" method="POST" :action="routes.logout" class="mt-6 border-t border-emerald-800 pt-4">
+            <input type="hidden" name="_token" :value="csrfToken">
+            <button type="submit" title="Keluar" class="flex w-full items-center justify-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-red-200 transition hover:bg-emerald-800 md:justify-start">
+                <span class="w-6 text-center text-xl">↪</span>
+                <span class="hidden md:inline">Keluar</span>
+            </button>
+        </form>
 
-                <p class="text-xs text-emerald-100 mt-1">
-                    Menjelajah Bersama RanahStay
-                </p>
+        <div class="mt-4 border-t border-emerald-800 pt-4">
+            <div class="rounded-xl bg-emerald-900 p-3 md:p-4">
+                <p class="hidden text-sm font-semibold text-emerald-50 md:block">RanahStay</p>
+                <p class="hidden text-xs text-emerald-100 md:mt-1 md:block">Menjelajah Bersama RanahStay</p>
+                <span class="mx-auto block w-6 text-center text-xl md:hidden" aria-hidden="true">⌂</span>
             </div>
         </div>
-
     </aside>
 </template>

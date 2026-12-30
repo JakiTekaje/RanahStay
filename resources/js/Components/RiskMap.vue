@@ -191,7 +191,18 @@ async function loadWeather() {
     weatherData.value = newWeatherData;
 
     drawLocations();
-    mapStatus.value = 'Pemantauan cuaca Sumatera Barat';
+
+    const availableWeatherCount = results.filter((item) => item.available).length;
+
+    if (locations.length === 0) {
+        mapStatus.value = 'Tidak ada titik pemantauan yang valid';
+    } else if (availableWeatherCount === 0) {
+        mapStatus.value = 'Data cuaca tidak tersedia';
+    } else if (availableWeatherCount < locations.length) {
+        mapStatus.value = `Data cuaca tersedia untuk ${availableWeatherCount} dari ${locations.length} wilayah`;
+    } else {
+        mapStatus.value = 'Pemantauan cuaca Sumatera Barat';
+    }
 }
 
 // Isi popup ketika ikon cuaca diklik.

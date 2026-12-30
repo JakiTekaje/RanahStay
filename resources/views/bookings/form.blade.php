@@ -54,15 +54,20 @@
             </div>
         </div>
 
-        <div>
-            <label for="status" class="mb-1 block text-sm font-medium">Status</label>
-            <select id="status" name="status" required class="w-full rounded-lg border border-slate-300 px-3 py-2">
-                @foreach (['confirmed' => 'Dikonfirmasi', 'checked_in' => 'Sedang menginap', 'cancelled' => 'Dibatalkan'] as $value => $label)
-                    <option value="{{ $value }}" @selected(old('status', $booking->status ?? 'confirmed') === $value)>{{ $label }}</option>
-                @endforeach
-            </select>
-            @error('status') <p class="mt-1 text-sm text-red-700">{{ $message }}</p> @enderror
-        </div>
+        @if ($booking->exists)
+            <div>
+                <label for="status" class="mb-1 block text-sm font-medium">Status</label>
+                <select id="status" name="status" required class="w-full rounded-lg border border-slate-300 px-3 py-2">
+                    @foreach (['confirmed' => 'Dikonfirmasi', 'checked_in' => 'Sedang menginap', 'cancelled' => 'Dibatalkan'] as $value => $label)
+                        <option value="{{ $value }}" @selected(old('status', $booking->status ?? 'confirmed') === $value)>{{ $label }}</option>
+                    @endforeach
+                </select>
+                @error('status') <p class="mt-1 text-sm text-red-700">{{ $message }}</p> @enderror
+            </div>
+        @else
+            <input type="hidden" name="status" value="confirmed">
+            <p class="text-sm text-slate-500">Booking baru akan berstatus Dikonfirmasi setelah disimpan.</p>
+        @endif
 
         <div class="flex flex-wrap gap-3 pt-2">
             <button type="submit" class="rounded-lg bg-emerald-700 px-4 py-2 font-semibold text-white hover:bg-emerald-800">Simpan booking</button>

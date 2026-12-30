@@ -11,6 +11,7 @@ export default defineConfig({
             input: [
                 'resources/css/app.css',
                 'resources/js/app.js',
+                'resources/js/ui-effects.js',
             ],
             refresh: true,
             fonts: [
@@ -21,7 +22,6 @@ export default defineConfig({
         }),
         vue(),
         tailwindcss(),
-        vue(),
     ],
     server: {
         watch: {

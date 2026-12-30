@@ -2,6 +2,9 @@
 <script setup>
 import { ref } from 'vue';
 
+import AppLayout from '../Layouts/AppLayout.vue';
+import routes from '../routes.js';
+import { aiRiskData } from '../ai-risk-data.js';
 import AIRiskIntelligence from '../Components/AIRiskIntelligence.vue';
 import AIRecommendation from '../Components/AIRecommendation.vue';
 import WeatherCard from '../Components/WeatherCard.vue';
@@ -9,33 +12,8 @@ import WarningAlert from '../Components/WarningAlert.vue';
 import QuickAction from '../Components/QuickAction.vue';
 import NotificationPanel from '../Components/NotificationPanel.vue';
 
-// Informasi lokasi pemantauan
-const location = ref('Padang, Sumatera Barat');
-
-// Data rekomendasi AI
-const recommendations = ref([
-    {
-        id: 1,
-        title: 'Pantau Perubahan Cuaca',
-        description: 'Perhatikan perubahan cuaca sebelum melakukan perjalanan.',
-        category: 'Cuaca',
-        priority: 'Tinggi',
-    },
-    {
-        id: 2,
-        title: 'Periksa Kondisi Lokasi',
-        description: 'Pastikan lokasi tujuan berada dalam kondisi aman.',
-        category: 'Keselamatan',
-        priority: 'Sedang',
-    },
-    {
-        id: 3,
-        title: 'Perhatikan Informasi Risiko',
-        description: 'Gunakan peta risiko untuk membantu menentukan perjalanan.',
-        category: 'Perjalanan',
-        priority: 'Sedang',
-    },
-]);
+const location = aiRiskData.location;
+const recommendations = aiRiskData.recommendations;
 
 // Data akses cepat
 const actions = ref([
@@ -100,7 +78,7 @@ const notifications = ref([
 // Fungsi tombol akses cepat
 function handleAction(action) {
     if (action.id === 1) {
-        window.location.href = '/risk-map';
+        window.location.href = routes.riskMap;
         return;
     }
 
@@ -133,112 +111,114 @@ function handleNotification(notification) {
 </script>
 
 <template>
-    <main class="min-h-screen bg-[#F8FAF8] px-4 py-6 sm:px-6 lg:px-8">
+    <AppLayout>
+        <main class="min-h-screen bg-[#F8FAF8] px-4 py-6 sm:px-6 lg:px-8">
 
-        <div class="mx-auto max-w-7xl">
+            <div class="mx-auto max-w-7xl">
 
-            <!-- Page Header -->
-            <header class="mb-8">
-                <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                    <div>
-                        <p class="text-xs font-bold uppercase tracking-[0.2em] text-emerald-700">
-                            RanahStay Intelligence System
-                        </p>
-
-                        <h1 class="mt-2 text-2xl font-extrabold text-[#004D43] sm:text-3xl">
-                            AI Risk Center
-                        </h1>
-
-                        <p class="mt-2 text-sm text-slate-500">
-                            Pusat informasi dan pemantauan risiko lingkungan.
-                        </p>
-                    </div>
-
-                    <div class="flex items-center gap-2 rounded-xl border border-emerald-100 bg-white px-4 py-3 shadow-sm">
-                        <span class="text-lg">📍</span>
-
+                <!-- Page Header -->
+                <header class="mb-8">
+                    <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                         <div>
-                            <p class="text-[10px] font-medium uppercase tracking-wider text-slate-400">
-                                Lokasi Pemantauan
+                            <p class="text-xs font-bold uppercase tracking-[0.2em] text-emerald-700">
+                                RanahStay Intelligence System
                             </p>
 
-                            <p class="text-sm font-bold text-slate-700">
-                                {{ location }}
+                            <h1 class="mt-2 text-2xl font-extrabold text-[#004D43] sm:text-3xl">
+                                AI Risk Center
+                            </h1>
+
+                            <p class="mt-2 text-sm text-slate-500">
+                                Pusat informasi dan pemantauan risiko lingkungan.
                             </p>
                         </div>
+
+                        <div class="flex items-center gap-2 rounded-xl border border-emerald-100 bg-white px-4 py-3 shadow-sm">
+                            <span class="text-lg">📍</span>
+
+                            <div>
+                                <p class="text-[10px] font-medium uppercase tracking-wider text-slate-400">
+                                    Lokasi Pemantauan
+                                </p>
+
+                                <p class="text-sm font-bold text-slate-700">
+                                    {{ location }}
+                                </p>
+                            </div>
+                        </div>
                     </div>
-                </div>
-            </header>
+                </header>
 
-            <!-- Main Risk Intelligence -->
-            <section id="ai-section" class="mb-6">
-                <AIRiskIntelligence
-                    :risk-score="65"
-                    risk-level="Sedang"
-                    :location="location"
-                    description="Terdapat potensi risiko yang perlu mendapatkan perhatian dan pemantauan lebih lanjut."
-                    last-updated="Baru saja"
-                />
-            </section>
-
-            <!-- Warning Alert -->
-            <section id="warning-section" class="mb-6">
-                <WarningAlert
-                    title="Peringatan Kondisi Lingkungan"
-                    message="Tetap waspada terhadap perubahan cuaca dan kondisi lingkungan di sekitar lokasi pemantauan."
-                    level="warning"
-                />
-            </section>
-
-            <!-- Weather and Recommendation -->
-            <section class="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
-
-                <div id="weather-section">
-                    <WeatherCard
+                <!-- Main Risk Intelligence -->
+                <section id="ai-section" class="mb-6">
+                    <AIRiskIntelligence
+                        :risk-score="aiRiskData.risk.score"
+                        :risk-level="aiRiskData.risk.level"
                         :location="location"
-                        :temperature="28"
-                        :humidity="80"
-                        condition="Berawan"
-                        wind-speed="12 km/jam"
-                        updated-at="Baru saja"
+                        :description="aiRiskData.risk.description"
+                        :last-updated="aiRiskData.risk.lastUpdated"
                     />
-                </div>
+                </section>
 
-                <div>
-                    <AIRecommendation
-                        :recommendations="recommendations"
+                <!-- Warning Alert -->
+                <section id="warning-section" class="mb-6">
+                    <WarningAlert
+                        :title="aiRiskData.warning.title"
+                        :message="aiRiskData.warning.message"
+                        :level="aiRiskData.warning.level"
                     />
-                </div>
+                </section>
 
-            </section>
+                <!-- Weather and Recommendation -->
+                <section class="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
 
-            <!-- Quick Action -->
-            <section class="mb-6">
-                <QuickAction
-                    :actions="actions"
-                    @action="handleAction"
-                />
-            </section>
+                    <div id="weather-section">
+                        <WeatherCard
+                            :location="location"
+                            :temperature="aiRiskData.weather.temperature"
+                            :humidity="aiRiskData.weather.humidity"
+                            :condition="aiRiskData.weather.condition"
+                            :wind-speed="aiRiskData.weather.windSpeed"
+                            :updated-at="aiRiskData.risk.lastUpdated"
+                        />
+                    </div>
 
-            <!-- Notifications -->
-            <section class="mb-6">
-                <NotificationPanel
-                    :notifications="notifications"
-                    @select-notification="handleNotification"
-                />
-            </section>
+                    <div>
+                        <AIRecommendation
+                            :recommendations="recommendations"
+                        />
+                    </div>
 
-            <!-- Footer -->
-            <footer class="border-t border-emerald-100 py-6 text-center">
-                <p class="text-xs text-slate-400">
-                    © 2026 RanahStay — Sistem Informasi Pemantauan Risiko.
-                </p>
+                </section>
 
-                <p class="mt-1 text-[11px] text-slate-400">
-                    Informasi yang ditampilkan masih menggunakan data simulasi.
-                </p>
-            </footer>
+                <!-- Quick Action -->
+                <section class="mb-6">
+                    <QuickAction
+                        :actions="actions"
+                        @action="handleAction"
+                    />
+                </section>
 
-        </div>
-    </main>
+                <!-- Notifications -->
+                <section class="mb-6">
+                    <NotificationPanel
+                        :notifications="notifications"
+                        @select-notification="handleNotification"
+                    />
+                </section>
+
+                <!-- Footer -->
+                <footer class="border-t border-emerald-100 py-6 text-center">
+                    <p class="text-xs text-slate-400">
+                        © 2026 RanahStay — Sistem Informasi Pemantauan Risiko.
+                    </p>
+
+                    <p class="mt-1 text-[11px] text-slate-400">
+                        Informasi yang ditampilkan masih menggunakan data simulasi.
+                    </p>
+                </footer>
+
+            </div>
+        </main>
+    </AppLayout>
 </template>

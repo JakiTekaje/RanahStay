@@ -2,26 +2,24 @@
 import Sidebar from '../Components/Sidebar.vue'
 import Topbar from '../Components/Topbar.vue'
 
+const props = defineProps({
+    showSearch: {
+        type: Boolean,
+        default: false,
+    },
+})
+
 const emit = defineEmits(['search'])
 </script>
 
 <template>
-    <div class="min-h-screen bg-gray-50 flex">
-
-        <!-- Sidebar -->
+    <div class="flex min-h-screen bg-[#f4f8f6]">
         <Sidebar />
-
-        <!-- Main Content -->
-        <div class="flex-1 min-w-0 flex flex-col">
-
-            <!-- Topbar -->
-            <Topbar @search="emit('search', $event)" />
-
-            <!-- Page Content -->
-            <main class="p-4 md:p-6 lg:p-8">
+        <div class="flex min-w-0 flex-1 flex-col">
+            <Topbar :show-search="props.showSearch" @search="emit('search', $event)" />
+            <main class="min-w-0 flex-1 p-4 md:p-6 lg:p-8">
                 <slot />
             </main>
-
         </div>
     </div>
 </template>

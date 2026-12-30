@@ -7,3 +7,74 @@
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
 }
+
+html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 6rem;
+}
+
+.scroll-reveal-enabled [data-scroll-reveal] {
+    opacity: 0;
+    transform: translateY(1rem);
+    transition:
+        opacity 500ms cubic-bezier(0.2, 0.7, 0.2, 1),
+        transform 500ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.scroll-reveal-enabled [data-scroll-reveal].is-visible {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.scroll-to-top {
+    position: fixed;
+    right: 1.25rem;
+    bottom: 1.25rem;
+    z-index: 1000;
+    display: grid;
+    width: 3rem;
+    height: 3rem;
+    place-items: center;
+    border: 1px solid rgb(255 255 255 / 70%);
+    border-radius: 9999px;
+    background: #047857;
+    box-shadow: 0 12px 30px rgb(6 78 59 / 24%);
+    color: white;
+    cursor: pointer;
+    font-size: 1.4rem;
+    opacity: 1;
+    transform: translateY(0);
+    transition:
+        background-color 160ms ease,
+        opacity 180ms ease,
+        transform 180ms ease;
+}
+
+.scroll-to-top:hover {
+    background: #065f46;
+}
+
+.scroll-to-top:focus-visible {
+    outline: 3px solid #fbbf24;
+    outline-offset: 3px;
+}
+
+.scroll-to-top[hidden] {
+    display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+
+    .scroll-reveal-enabled [data-scroll-reveal] {
+        opacity: 1;
+        transform: none;
+        transition: none;
+    }
+
+    .scroll-to-top {
+        transition: none;
+    }
+}

@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Tindakan booking · RanahStay</title>
-    @vite('resources/css/app.css')
+    @vite(['resources/css/app.css', 'resources/js/ui-effects.js'])
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-800">
     <main class="mx-auto max-w-3xl space-y-6 px-4 py-8">
@@ -57,7 +57,15 @@
                             <input name="action_type" type="radio" value="cancel" @checked(old('action_type') === 'cancel') required class="mt-1 text-emerald-700">
                             <span>
                                 <span class="block font-medium">Batalkan booking</span>
-                                <span class="mt-1 block text-sm text-slate-500">Pribadi: refund {{ $propertySettings->user_cancellation_refund_percent }}%. Bencana alam: refund {{ $propertySettings->disaster_refund_percent }}% dan hanya dapat diajukan saat sinyal bencana BMKG aktif.</span>
+                                <span class="mt-1 block text-sm text-slate-500">
+                                    Pribadi: refund {{ $propertySettings->user_cancellation_refund_percent }}%.
+                                    Bencana alam: refund {{ $propertySettings->disaster_refund_percent }}%.
+                                    @if ($canRequestDisasterCancellation && ! $bmkgStatus['extended_reschedule_active'])
+                                        Dapat dipilih untuk demo lokal.
+                                    @else
+                                        Hanya dapat diajukan saat sinyal bencana BMKG aktif.
+                                    @endif
+                                </span>
                             </span>
                         </label>
                         <label class="flex items-start gap-3 rounded-lg border border-slate-200 p-3">
@@ -77,12 +85,19 @@
                         <select id="cancellation_reason" name="cancellation_reason" class="w-full rounded-lg border border-slate-300 px-3 py-2">
                             <option value="">Pilih jika membatalkan</option>
                             <option value="personal" @selected(old('cancellation_reason') === 'personal')>Keinginan pribadi</option>
-                            <option value="disaster" @selected(old('cancellation_reason') === 'disaster') @disabled(! $bmkgStatus['extended_reschedule_active'])>Bencana alam{{ $bmkgStatus['extended_reschedule_active'] ? '' : ' (tidak ada sinyal bencana aktif)' }}</option>
+                            <option value="disaster" @selected(old('cancellation_reason') === 'disaster') @disabled(! $canRequestDisasterCancellation)>
+                                Bencana alam
+                                @if ($canRequestDisasterCancellation && ! $bmkgStatus['extended_reschedule_active'])
+                                    (mode demo)
+                                @elseif (! $canRequestDisasterCancellation)
+                                    (tidak ada sinyal bencana aktif)
+                                @endif
+                            </option>
                         </select>
                         @error('cancellation_reason') <p class="mt-1 text-sm text-red-700">{{ $message }}</p> @enderror
                     </div>
 
-                    <div class="grid gap-4 sm:grid-cols-2">
+                    <fieldset id="reschedule-dates" @if (old('action_type') !== 'reschedule') hidden disabled @endif class="grid gap-4 sm:grid-cols-2">
                         <div>
                             <label for="new_check_in" class="mb-1 block text-sm font-medium">Check-in baru</label>
                             <input id="new_check_in" name="new_check_in" type="date" min="{{ now()->toDateString() }}" value="{{ old('new_check_in') }}" class="w-full rounded-lg border border-slate-300 px-3 py-2">
@@ -93,7 +108,7 @@
                             <input id="new_check_out" name="new_check_out" type="date" min="{{ now()->toDateString() }}" value="{{ old('new_check_out') }}" class="w-full rounded-lg border border-slate-300 px-3 py-2">
                             @error('new_check_out') <p class="mt-1 text-sm text-red-700">{{ $message }}</p> @enderror
                         </div>
-                    </div>
+                    </fieldset>
 
                     <button type="submit" class="rounded-lg bg-emerald-700 px-5 py-2.5 font-semibold text-white hover:bg-emerald-800">Kirim permintaan</button>
                 </form>
@@ -118,5 +133,27 @@
             Peringatan dini cuaca dari BMKG · Pengecekan konektivitas jalan tetap diverifikasi admin.
         </footer>
     </main>
+    <script>
+        const actionTypeInputs = document.querySelectorAll('input[name="action_type"]');
+        const rescheduleDates = document.getElementById('reschedule-dates');
+
+        function updateRescheduleDates() {
+            if (!rescheduleDates) {
+                return;
+            }
+
+            const selectedAction = document.querySelector('input[name="action_type"]:checked');
+            const showDates = selectedAction !== null && selectedAction.value === 'reschedule';
+
+            rescheduleDates.hidden = !showDates;
+            rescheduleDates.disabled = !showDates;
+        }
+
+        actionTypeInputs.forEach((input) => {
+            input.addEventListener('change', updateRescheduleDates);
+        });
+
+        updateRescheduleDates();
+    </script>
 </body>
 </html>

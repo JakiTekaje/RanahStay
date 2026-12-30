@@ -18,20 +18,36 @@ class PublicBookingActionController extends Controller
 {
     public function show(Booking $booking, BmkgWeatherAlertMonitor $monitor): View
     {
+        if (! $this->hasCurrentPublicActionToken($booking)) {
+            abort(410);
+        }
+
+        if ($booking->public_action_used_at !== null) {
+            return $this->waitingView($booking);
+        }
+
         $booking->load(['guest:id,name', 'room:id,name']);
         $bmkgStatus = $monitor->refresh();
+        $canRequestDisasterCancellation = $this->canRequestDisasterCancellation(
+            $bmkgStatus['extended_reschedule_active'],
+        );
         $propertySettings = $this->propertySettings();
         $hasPendingRequest = $booking->changeRequests()->where('status', 'pending')->exists();
         $latestChangeRequests = $booking->changeRequests()->latest()->limit(5)->get();
         $actionUrl = URL::temporarySignedRoute(
             'public.booking-actions.show',
             now()->addHours((int) $propertySettings->public_action_link_hours),
-            ['booking' => $booking->getKey()],
+            [
+                'booking' => $booking->getKey(),
+                'token' => $booking->token,
+            ],
+            absolute: false,
         );
 
         return view('booking-actions.show', compact(
             'booking',
             'bmkgStatus',
+            'canRequestDisasterCancellation',
             'propertySettings',
             'hasPendingRequest',
             'latestChangeRequests',
@@ -45,9 +61,21 @@ class PublicBookingActionController extends Controller
         BmkgWeatherAlertMonitor $monitor,
     ): View {
         $data = $request->validated();
+
+        if (! $this->hasCurrentPublicActionToken($booking)) {
+            abort(410);
+        }
+
+        if ($booking->public_action_used_at !== null) {
+            return $this->waitingView($booking);
+        }
+
         $booking->loadMissing(['guest:id,name,phone', 'room:id,name']);
         $propertySettings = $this->propertySettings();
         $bmkgStatus = $monitor->refresh();
+        $canRequestDisasterCancellation = $this->canRequestDisasterCancellation(
+            $bmkgStatus['extended_reschedule_active'],
+        );
 
         if ($booking->status !== 'confirmed') {
             throw ValidationException::withMessages([
@@ -66,20 +94,24 @@ class PublicBookingActionController extends Controller
                 ? (int) $propertySettings->disaster_refund_percent
                 : (int) $propertySettings->user_cancellation_refund_percent;
 
-            if ($data['cancellation_reason'] === 'disaster' && ! $bmkgStatus['extended_reschedule_active']) {
+            if ($data['cancellation_reason'] === 'disaster' && ! $canRequestDisasterCancellation) {
                 throw ValidationException::withMessages([
                     'cancellation_reason' => 'Klaim bencana hanya dapat diajukan saat status bencana aktif.',
                 ]);
             }
 
-            $changeRequest = $booking->changeRequests()->create([
-                'action_type' => 'cancel',
-                'cancellation_reason' => $data['cancellation_reason'],
-                'status' => 'pending',
-                'refund_percent' => $refundPercent,
-                'refund_amount' => round((float) $booking->total * $refundPercent / 100, 2),
-                'refund_status' => $refundPercent > 0 ? 'pending_manual' : null,
-            ]);
+            $changeRequest = DB::transaction(function () use ($booking, $data, $refundPercent): BookingChangeRequest {
+                $this->consumePublicActionLink($booking);
+
+                return $booking->changeRequests()->create([
+                    'action_type' => 'cancel',
+                    'cancellation_reason' => $data['cancellation_reason'],
+                    'status' => 'pending',
+                    'refund_percent' => $refundPercent,
+                    'refund_amount' => round((float) $booking->total * $refundPercent / 100, 2),
+                    'refund_status' => $refundPercent > 0 ? 'pending_manual' : null,
+                ]);
+            });
 
             return $this->whatsappHandoffView($booking, $changeRequest);
         }
@@ -110,15 +142,24 @@ class PublicBookingActionController extends Controller
             $newCheckOut,
         );
 
-        $changeRequest = $booking->changeRequests()->create([
-            'action_type' => 'reschedule',
-            'new_check_in' => $newCheckIn->toDateString(),
-            'new_check_out' => $newCheckOut->toDateString(),
-            'proposed_total' => $newTotal,
-            'status' => 'pending',
-            'refund_amount' => null,
-            'refund_status' => null,
-        ]);
+        $changeRequest = DB::transaction(function () use (
+            $booking,
+            $newCheckIn,
+            $newCheckOut,
+            $newTotal,
+        ): BookingChangeRequest {
+            $this->consumePublicActionLink($booking);
+
+            return $booking->changeRequests()->create([
+                'action_type' => 'reschedule',
+                'new_check_in' => $newCheckIn->toDateString(),
+                'new_check_out' => $newCheckOut->toDateString(),
+                'proposed_total' => $newTotal,
+                'status' => 'pending',
+                'refund_amount' => null,
+                'refund_status' => null,
+            ]);
+        });
 
         return $this->whatsappHandoffView($booking, $changeRequest);
     }
@@ -189,6 +230,39 @@ class PublicBookingActionController extends Controller
                 'property_province' => 'Sumatera Barat',
             ],
         );
+    }
+
+    private function canRequestDisasterCancellation(bool $extendedRescheduleActive): bool
+    {
+        return $extendedRescheduleActive || app()->isLocal();
+    }
+
+    private function consumePublicActionLink(Booking $booking): void
+    {
+        $updated = Booking::query()
+            ->whereKey($booking->getKey())
+            ->where('status', 'confirmed')
+            ->whereNull('public_action_used_at')
+            ->update(['public_action_used_at' => now()]);
+
+        if ($updated !== 1) {
+            abort(410);
+        }
+    }
+
+    private function hasCurrentPublicActionToken(Booking $booking): bool
+    {
+        $providedToken = (string) request()->query('token', '');
+
+        return $providedToken !== '' && hash_equals($booking->token, $providedToken);
+    }
+
+    private function waitingView(Booking $booking): View
+    {
+        $booking->load(['guest:id,name', 'room:id,name']);
+        $latestChangeRequest = $booking->changeRequests()->latest()->first();
+
+        return view('booking-actions.waiting', compact('booking', 'latestChangeRequest'));
     }
 
     private function availableRoomTotal(

@@ -35,7 +35,9 @@ class BookingController extends Controller
 
     public function store(SaveBookingRequest $request): RedirectResponse
     {
-        $booking = $this->persistBooking($request->validated());
+        $data = $request->validated();
+        $data['status'] = 'confirmed';
+        $booking = $this->persistBooking($data);
 
         return redirect()
             ->route('bookings.show', $booking)
@@ -45,6 +47,12 @@ class BookingController extends Controller
     public function show(Booking $booking): View
     {
         $booking->load(['guest:id,name,phone', 'room:id,name,price']);
+        $hasPendingChangeRequest = $booking->changeRequests()
+            ->where('status', 'pending')
+            ->exists();
+        $canIssuePublicActionLink = $booking->status === 'confirmed'
+            && $booking->public_action_used_at !== null
+            && ! $hasPendingChangeRequest;
         $propertySettings = PropertySetting::query()->firstOrCreate(
             ['identifier' => 'property'],
             [
@@ -52,13 +60,57 @@ class BookingController extends Controller
                 'property_province' => 'Sumatera Barat',
             ],
         );
-        $publicActionUrl = URL::temporarySignedRoute(
-            'public.booking-actions.show',
-            now()->addHours((int) $propertySettings->public_action_link_hours),
-            ['booking' => $booking->getKey()],
-        );
+        $publicActionUrl = null;
 
-        return view('bookings.show', compact('booking', 'publicActionUrl'));
+        if ($booking->public_action_used_at === null) {
+            $publicActionPath = URL::temporarySignedRoute(
+                'public.booking-actions.show',
+                now()->addHours((int) $propertySettings->public_action_link_hours),
+                [
+                    'booking' => $booking->getKey(),
+                    'token' => $booking->token,
+                ],
+                absolute: false,
+            );
+            $publicActionUrl = URL::to($publicActionPath);
+        }
+
+        return view('bookings.show', compact(
+            'booking',
+            'publicActionUrl',
+            'hasPendingChangeRequest',
+            'canIssuePublicActionLink',
+        ));
+    }
+
+    public function issuePublicActionLink(Booking $booking): RedirectResponse
+    {
+        if ($booking->status !== 'confirmed') {
+            throw ValidationException::withMessages([
+                'booking' => 'Tautan baru hanya dapat diterbitkan untuk booking berstatus confirmed.',
+            ]);
+        }
+
+        if ($booking->public_action_used_at === null) {
+            throw ValidationException::withMessages([
+                'booking' => 'Tautan aktif belum digunakan.',
+            ]);
+        }
+
+        if ($booking->changeRequests()->where('status', 'pending')->exists()) {
+            throw ValidationException::withMessages([
+                'booking' => 'Tunggu sampai permintaan pelanggan diproses sebelum menerbitkan tautan baru.',
+            ]);
+        }
+
+        $booking->forceFill([
+            'token' => Str::random(64),
+            'public_action_used_at' => null,
+        ])->save();
+
+        return redirect()
+            ->route('bookings.show', $booking)
+            ->with('success', 'Tautan konfirmasi baru berhasil diterbitkan.');
     }
 
     public function edit(Booking $booking): View

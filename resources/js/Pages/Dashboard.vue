@@ -1,5 +1,5 @@
 <template>
-<AppLayout @search="handleSearch">
+<AppLayout show-search @search="handleSearch">
 
         <DashboardHeader />
 
@@ -40,13 +40,14 @@
 
             <!-- RISK MAP -->
             <div class="panel map-panel">
-                <h3>📍 Peta Risiko Perjalanan – Sumatera Barat</h3>
+                <h3>📍 Peta Risiko Perjalanan – {{ aiRiskData.location }}</h3>
 
                 <div class="map-image">
                     <img :src="'/images/peta.png'" alt="Peta Risiko Sumatera Barat">
 
                     <div class="map-label">
-                        Data risiko belum tersedia
+                        <strong>Risiko {{ aiRiskData.risk.level }}</strong>
+                        <span>{{ aiRiskData.risk.score }}/100 · {{ aiRiskData.location }}</span>
                     </div>
                 </div>
             </div>
@@ -58,36 +59,49 @@
                 <div class="ai-status">
                     <div class="robot">✦</div>
                     <div>
-                        <h4>Analisis Risiko oleh AI</h4>
-                        <p>
-                            Analisis risiko belum terhubung ke sumber data.
-                        </p>
+                        <h4>{{ aiRiskData.risk.level }} · {{ aiRiskData.risk.score }}/100</h4>
+                        <p>{{ aiRiskData.risk.description }}</p>
                     </div>
                 </div>
 
                 <div class="recommendation">
-                    <h4>Informasi</h4>
-                    <p>Rekomendasi akan tampil setelah integrasi analisis tersedia.</p>
+                    <h4>{{ aiRiskData.recommendations[0].title }}</h4>
+                    <p>{{ aiRiskData.recommendations[0].description }}</p>
+                    <small>{{ aiRiskData.recommendations[0].category }} · Prioritas {{ aiRiskData.recommendations[0].priority }}</small>
                 </div>
+
+                <a class="ai-risk-link" :href="routes.home">Lihat AI Risk Center →</a>
+                <small class="ai-risk-disclaimer">Data simulasi dari AI Risk Center.</small>
             </div>
 
             <!-- WEATHER -->
             <div class="panel weather-panel">
-                <h3>Cuaca Sumatera Barat</h3>
+                <h3>Cuaca {{ aiRiskData.location }}</h3>
                 <div class="weather">
                     <div>
-                        <p>Data cuaca belum terhubung.</p>
+                        <h1>{{ aiRiskData.weather.temperature }}°C</h1>
+                        <p>{{ aiRiskData.weather.condition }}</p>
+                    </div>
+                    <span class="weather-icon">{{ aiRiskData.weather.icon }}</span>
+                </div>
+                <div class="weather-details">
+                    <div>
+                        <span>Kelembapan</span>
+                        <strong>{{ aiRiskData.weather.humidity }}%</strong>
+                    </div>
+                    <div>
+                        <span>Kecepatan angin</span>
+                        <strong>{{ aiRiskData.weather.windSpeed }}</strong>
                     </div>
                 </div>
-                <small>Informasi cuaca akan tampil setelah integrasi tersedia.</small>
+                <small>Data simulasi · Diperbarui {{ aiRiskData.risk.lastUpdated }}</small>
             </div>
 
             <!-- WARNING -->
             <div class="panel warning-panel">
-                <h3>⚠ Peringatan Hari Ini</h3>
-                <p>
-                    Belum ada sumber data peringatan cuaca yang terhubung.
-                </p>
+                <h3>⚠ {{ aiRiskData.warning.title }}</h3>
+                <p>{{ aiRiskData.warning.message }}</p>
+                <small>Tingkat risiko {{ aiRiskData.risk.level }} · {{ aiRiskData.location }}</small>
             </div>
 
         </section>
@@ -114,6 +128,8 @@ import BookingChart from '../Components/BookingChart.vue'
 import BookingTable from '../Components/BookingTable.vue'
 import DashboardHeader from '../Components/DashboardHeader.vue'
 import StatisticCard from '../Components/StatisticCard.vue'
+import routes from '../routes.js'
+import { aiRiskData } from '../ai-risk-data.js'
 import { computed, ref } from 'vue'
 
 const props = defineProps({
@@ -274,6 +290,17 @@ const handleSearch = (searchTerm) => {
     box-shadow: 0 3px 10px #0002;
 }
 
+.map-label strong,
+.map-label span {
+    display: block;
+}
+
+.map-label span {
+    margin-top: 4px;
+    color: #475569;
+    font-size: 11px;
+}
+
 .legend {
     display: flex;
     flex-wrap: wrap;
@@ -316,6 +343,27 @@ const handleSearch = (searchTerm) => {
     padding: 15px;
 }
 
+.recommendation small {
+    display: block;
+    margin-top: 8px;
+    color: #047857;
+}
+
+.ai-risk-link {
+    display: inline-block;
+    margin-top: 14px;
+    color: #047857;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.ai-risk-disclaimer {
+    display: block;
+    margin-top: 6px;
+    color: #64748b;
+    font-size: 10px;
+}
+
 .ai-panel button {
     width: 100%;
     padding: 13px;
@@ -349,7 +397,28 @@ const handleSearch = (searchTerm) => {
     margin-bottom: 5px;
 }
 
+.weather-details {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin: 14px 0;
+}
+
+.weather-details div {
+    display: grid;
+    gap: 4px;
+    border-radius: 8px;
+    background: #ffffff1a;
+    padding: 9px;
+    font-size: 11px;
+}
+
+.weather-details span {
+    color: #cbd5d1;
+}
+
 .weather-panel small {
+    display: block;
     color: #cbd5d1;
 }
 
@@ -361,6 +430,13 @@ const handleSearch = (searchTerm) => {
 .warning-panel p {
     font-size: 13px;
     line-height: 1.6;
+}
+
+.warning-panel small {
+    display: block;
+    margin-top: 8px;
+    color: #92400e;
+    font-size: 11px;
 }
 
 /* BOTTOM */

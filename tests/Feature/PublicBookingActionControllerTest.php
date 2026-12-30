@@ -6,6 +6,8 @@ use App\Models\Booking;
 use App\Models\Guest;
 use App\Models\PropertySetting;
 use App\Models\Room;
+use App\Models\User;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -25,7 +27,48 @@ class PublicBookingActionControllerTest extends TestCase
 
         $response->assertOk()
             ->assertSee($booking->code)
+            ->assertSee('Ajukan tindakan')
+            ->assertSee('id="reschedule-dates"', false)
+            ->assertSee('hidden disabled', false);
+    }
+
+    public function test_booking_action_links_work_when_opened_on_a_different_host(): void
+    {
+        $booking = $this->createBooking();
+        $this->fakeBmkgFeed('<rss version="2.0"><channel><title>BMKG</title></channel></rss>');
+        $this->configureWhatsAppAdminNumber();
+        $this->actingAs(User::factory()->create());
+
+        $bookingPage = $this->get(route('bookings.show', $booking))->assertOk();
+        $publicActionUrl = $bookingPage->viewData('publicActionUrl');
+        $this->assertIsString(parse_url($publicActionUrl, PHP_URL_HOST));
+        $publicActionPath = parse_url($publicActionUrl, PHP_URL_PATH);
+        $publicActionQuery = parse_url($publicActionUrl, PHP_URL_QUERY);
+        $this->assertIsString($publicActionPath);
+        $this->assertIsString($publicActionQuery);
+        $this->assertStringStartsWith(
+            '/booking-actions/'.$booking->id.'?',
+            $publicActionPath.'?'.$publicActionQuery,
+        );
+
+        $publicPage = $this->get(
+            'http://127.0.0.1:8000'.$publicActionPath.'?'.$publicActionQuery,
+        )
+            ->assertOk()
             ->assertSee('Ajukan tindakan');
+        $actionUrl = $publicPage->viewData('actionUrl');
+        $this->assertStringStartsWith('/booking-actions/'.$booking->id.'?', $actionUrl);
+
+        $this->post('http://127.0.0.1:8000'.$actionUrl, [
+            'action_type' => 'cancel',
+            'cancellation_reason' => 'personal',
+        ])->assertOk()->assertViewIs('booking-actions.whatsapp-redirect');
+
+        $this->assertDatabaseHas('booking_change_requests', [
+            'booking_id' => $booking->id,
+            'action_type' => 'cancel',
+            'status' => 'pending',
+        ]);
     }
 
     public function test_unsigned_or_expired_link_is_rejected(): void
@@ -45,12 +88,40 @@ class PublicBookingActionControllerTest extends TestCase
         $this->get($expiredUrl)->assertForbidden();
     }
 
-    public function test_personal_cancellation_creates_pending_request_with_configured_fifty_percent_refund(): void
+    public function test_booking_with_a_previous_change_request_does_not_receive_a_new_action_link(): void
+    {
+        $booking = $this->createBooking();
+        $booking->forceFill(['public_action_used_at' => now()])->save();
+        $booking->changeRequests()->create([
+            'action_type' => 'cancel',
+            'cancellation_reason' => 'personal',
+            'status' => 'pending',
+            'refund_percent' => 50,
+            'refund_amount' => 500000,
+            'refund_status' => 'pending_manual',
+        ]);
+
+        $this->get($this->signedUrl($booking))
+            ->assertOk()
+            ->assertViewIs('booking-actions.waiting')
+            ->assertSee('Menunggu konfirmasi admin');
+
+        $this->actingAs(User::factory()->create())
+            ->get(route('bookings.show', $booking))
+            ->assertOk()
+            ->assertSee('Permintaan pelanggan sedang menunggu konfirmasi admin')
+            ->assertDontSee('Terbitkan link baru')
+            ->assertDontSee('public-action-link');
+    }
+
+    public function test_personal_cancellation_creates_pending_request_and_consumes_the_link(): void
     {
         $booking = $this->createBooking();
         $this->fakeBmkgFeed('<rss version="2.0"><channel><title>BMKG</title></channel></rss>');
         $this->configureWhatsAppAdminNumber();
         $signedUrl = $this->signedUrl($booking);
+
+        $this->get($signedUrl)->assertOk();
 
         $response = $this->post($signedUrl, [
             'action_type' => 'cancel',
@@ -80,6 +151,72 @@ class PublicBookingActionControllerTest extends TestCase
             'id' => $booking->id,
             'status' => 'confirmed',
         ]);
+
+        $this->assertNotNull($booking->fresh()->public_action_used_at);
+        $this->get($signedUrl)
+            ->assertOk()
+            ->assertViewIs('booking-actions.waiting')
+            ->assertSee('Menunggu konfirmasi admin');
+        $this->post($signedUrl, [
+            'action_type' => 'cancel',
+            'cancellation_reason' => 'personal',
+        ])->assertOk()->assertViewIs('booking-actions.waiting');
+
+        $this->actingAs(User::factory()->create())
+            ->get(route('bookings.show', $booking))
+            ->assertOk()
+            ->assertSee('Permintaan pelanggan sedang menunggu konfirmasi admin')
+            ->assertDontSee('Terbitkan link baru')
+            ->assertDontSee('public-action-link');
+    }
+
+    public function test_admin_can_issue_a_new_link_after_processing_the_previous_request(): void
+    {
+        $booking = $this->createBooking();
+        $this->fakeBmkgFeed('<rss version="2.0"><channel><title>BMKG</title></channel></rss>');
+        $this->configureWhatsAppAdminNumber();
+        $previousUrl = $this->signedUrl($booking);
+
+        $this->post($previousUrl, [
+            'action_type' => 'cancel',
+            'cancellation_reason' => 'personal',
+        ])->assertOk();
+
+        $this->actingAs(User::factory()->create());
+        $this->post(route('bookings.public-action-link', $booking))
+            ->assertSessionHasErrors('booking');
+
+        $booking->changeRequests()->update([
+            'status' => 'rejected',
+            'reviewed_at' => now(),
+        ]);
+        $this->get($previousUrl)
+            ->assertOk()
+            ->assertViewIs('booking-actions.waiting')
+            ->assertSee('Permintaan ditolak');
+
+        $this->post(route('bookings.public-action-link', $booking))
+            ->assertRedirect(route('bookings.show', $booking));
+
+        $bookingPage = $this->get(route('bookings.show', $booking))
+            ->assertOk()
+            ->assertSee('public-action-link');
+        $newUrl = $bookingPage->viewData('publicActionUrl');
+        $this->assertNotSame($previousUrl, $newUrl);
+        $this->get($previousUrl)->assertGone();
+        $this->get($newUrl)->assertOk()->assertSee('Ajukan tindakan');
+
+        $this->post($newUrl, [
+            'action_type' => 'cancel',
+            'cancellation_reason' => 'personal',
+        ])->assertOk()->assertViewIs('booking-actions.whatsapp-redirect');
+
+        $this->assertDatabaseCount('booking_change_requests', 2);
+        $this->assertDatabaseHas('booking_change_requests', [
+            'booking_id' => $booking->id,
+            'action_type' => 'cancel',
+            'status' => 'pending',
+        ]);
     }
 
     public function test_disaster_cancellation_is_rejected_without_active_bmkg_alert(): void
@@ -94,6 +231,34 @@ class PublicBookingActionControllerTest extends TestCase
 
         $response->assertSessionHasErrors('cancellation_reason');
         $this->assertDatabaseCount('booking_change_requests', 0);
+    }
+
+    public function test_disaster_cancellation_is_allowed_in_local_demo_without_active_bmkg_alert(): void
+    {
+        $booking = $this->createBooking();
+        $this->fakeBmkgFeed('<rss version="2.0"><channel><title>BMKG</title></channel></rss>');
+        $this->configureWhatsAppAdminNumber();
+        $this->app->detectEnvironment(fn (): string => 'local');
+        $this->withoutMiddleware(PreventRequestForgery::class);
+        $signedUrl = $this->signedUrl($booking);
+
+        $this->get($signedUrl)
+            ->assertOk()
+            ->assertSee('Bencana alam')
+            ->assertSee('(mode demo)');
+
+        $this->post($signedUrl, [
+            'action_type' => 'cancel',
+            'cancellation_reason' => 'disaster',
+        ])->assertOk()->assertViewIs('booking-actions.whatsapp-redirect');
+
+        $this->assertDatabaseHas('booking_change_requests', [
+            'booking_id' => $booking->id,
+            'cancellation_reason' => 'disaster',
+            'status' => 'pending',
+            'refund_percent' => 80,
+            'refund_amount' => 800000,
+        ]);
     }
 
     public function test_active_sumatera_barat_bmkg_alert_allows_eighty_percent_disaster_refund_request(): void
@@ -170,6 +335,9 @@ class PublicBookingActionControllerTest extends TestCase
             'id' => $booking->id,
             'check_in' => '2027-06-10',
         ]);
+        $this->get($this->signedUrl($booking))
+            ->assertOk()
+            ->assertViewIs('booking-actions.waiting');
     }
 
     public function test_request_is_saved_and_missing_whatsapp_configuration_is_shown_clearly(): void
@@ -228,7 +396,11 @@ class PublicBookingActionControllerTest extends TestCase
         return URL::temporarySignedRoute(
             'public.booking-actions.show',
             now()->addHours(72),
-            ['booking' => $booking->id],
+            [
+                'booking' => $booking->id,
+                'token' => $booking->token,
+            ],
+            absolute: false,
         );
     }
 
