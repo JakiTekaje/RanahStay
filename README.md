@@ -4,7 +4,7 @@ Asisten reservasi dan mitigasi gangguan perjalanan berbasis agen AI untuk operat
 
 **Aplikasi:** https://ranahstay-cihuy.up.railway.app
 
-**Tim:** [Nama Tim]: [Nama Ketua], [Anggota 2], [Anggota 3], [Anggota 4]
+**Tim:** anak pak idev nak menang: Heru Zaki Ryanda, Ahmad Zaky, Alya Septriasa, Khairunnisah
 
 ## Fitur Utama
 
