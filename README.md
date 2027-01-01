@@ -82,4 +82,4 @@ Dirilis dengan lisensi MIT (lihat berkas `LICENSE`).
 
 Terima kasih kepada BMKG, Open-Meteo, RainViewer, kontributor OpenStreetMap, Groq, Laravel, Vue, Tailwind CSS, dan Leaflet.
 
-**Deklarasi penggunaan AI:** [sebutkan semua alat AI yang dipakai, misalnya Claude atau agen *coding* lain, beserta kegunaannya].
+**Deklarasi penggunaan AI:** Claude dan Qoder membantu dalam memberi masukan dan penyempurnaan atas frontend dan backend yang telah dikerjakan.
